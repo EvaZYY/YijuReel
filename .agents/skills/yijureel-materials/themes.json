@@ -1,0 +1,472 @@
+{
+  "transport": {
+    "words": [
+      "汽车",
+      "特斯拉",
+      "交通",
+      "出行",
+      "FSD",
+      "驾驶",
+      "车主",
+      "电车",
+      "高铁"
+    ],
+    "photos": [
+      "parking_garage",
+      "wide_street_01",
+      "urban_street_04",
+      "small_hangar_01"
+    ],
+    "icons": [
+      "car",
+      "steering-wheel",
+      "road",
+      "route",
+      "map-pin",
+      "battery-charging"
+    ],
+    "texture": "Road Textures",
+    "colors": [
+      [
+        "#E8EEF3",
+        "#122B3B",
+        "#89DEF1"
+      ],
+      [
+        "#F2F0E8",
+        "#232F4B",
+        "#ABC2FF"
+      ]
+    ]
+  },
+  "technology": {
+    "words": [
+      "科技",
+      "软件",
+      "硬件",
+      "开源",
+      "AI",
+      "芯片",
+      "数码",
+      "编程",
+      "机器人",
+      "互联网"
+    ],
+    "photos": [
+      "studio_small_08",
+      "empty_warehouse_01",
+      "studio_small_03",
+      "industrial_sunset_02"
+    ],
+    "icons": [
+      "cpu",
+      "circuit-diode",
+      "device-laptop",
+      "code",
+      "database",
+      "robot"
+    ],
+    "texture": "Pattern Pack Lines",
+    "colors": [
+      [
+        "#E8EEF3",
+        "#122B3B",
+        "#89DEF1"
+      ],
+      [
+        "#F2F0E8",
+        "#232F4B",
+        "#ABC2FF"
+      ]
+    ]
+  },
+  "science": {
+    "words": [
+      "科普",
+      "科学",
+      "数学",
+      "太空",
+      "航天",
+      "实验",
+      "物理",
+      "天文"
+    ],
+    "photos": [
+      "dikhololo_night",
+      "industrial_sunset_puresky",
+      "kloofendal_48d_partly_cloudy",
+      "studio_small_09"
+    ],
+    "icons": [
+      "atom",
+      "telescope",
+      "flask",
+      "microscope",
+      "planet",
+      "math"
+    ],
+    "texture": "Pattern Pack Lines",
+    "colors": [
+      [
+        "#F1EAF9",
+        "#302C4B",
+        "#CFB9F9"
+      ],
+      [
+        "#EDF0FA",
+        "#1C3045",
+        "#A6D9EC"
+      ]
+    ]
+  },
+  "nature": {
+    "words": [
+      "自然",
+      "户外",
+      "环保",
+      "植物",
+      "林业",
+      "生态",
+      "气候",
+      "动物"
+    ],
+    "photos": [
+      "autumn_forest_04",
+      "forest_slope",
+      "spruit_sunrise",
+      "snowy_park_01"
+    ],
+    "icons": [
+      "leaf",
+      "trees",
+      "plant",
+      "mountain",
+      "sun",
+      "cloud"
+    ],
+    "texture": "Pattern Pack",
+    "colors": [
+      [
+        "#EAF0E1",
+        "#1B382C",
+        "#BBE590"
+      ],
+      [
+        "#E4F0EF",
+        "#16383C",
+        "#8CD9BF"
+      ]
+    ]
+  },
+  "travel": {
+    "words": [
+      "文旅",
+      "旅行",
+      "旅游",
+      "酒店",
+      "城市",
+      "建筑",
+      "地理",
+      "运河"
+    ],
+    "photos": [
+      "venice_sunrise",
+      "venice_sunset",
+      "shanghai_bund",
+      "royal_esplanade",
+      "urban_alley_01"
+    ],
+    "icons": [
+      "map-pin",
+      "compass",
+      "map",
+      "route",
+      "camera",
+      "building"
+    ],
+    "texture": "Pattern Pack Lines",
+    "colors": [
+      [
+        "#F8EBD7",
+        "#42332C",
+        "#F2C983"
+      ],
+      [
+        "#F4F0E4",
+        "#343C32",
+        "#CFD694"
+      ]
+    ]
+  },
+  "business": {
+    "words": [
+      "财经",
+      "金融",
+      "投资",
+      "商业",
+      "经济",
+      "职场",
+      "创业",
+      "公司"
+    ],
+    "photos": [
+      "shanghai_bund",
+      "potsdamer_platz",
+      "wooden_lounge",
+      "photo_studio_01"
+    ],
+    "icons": [
+      "chart-bar",
+      "briefcase",
+      "building-bank",
+      "wallet",
+      "report",
+      "graph"
+    ],
+    "texture": "Pattern Pack Lines",
+    "colors": [
+      [
+        "#E8EEF3",
+        "#122B3B",
+        "#89DEF1"
+      ],
+      [
+        "#F2F0E8",
+        "#232F4B",
+        "#ABC2FF"
+      ]
+    ]
+  },
+  "culture": {
+    "words": [
+      "历史",
+      "影视",
+      "文化",
+      "漫画",
+      "艺术",
+      "电影",
+      "音乐",
+      "动画",
+      "戏剧"
+    ],
+    "photos": [
+      "venice_sunset",
+      "wooden_lounge",
+      "royal_esplanade",
+      "brown_photostudio_02"
+    ],
+    "icons": [
+      "palette",
+      "book",
+      "masks-theater",
+      "camera",
+      "music",
+      "brush"
+    ],
+    "texture": "Pattern Pack",
+    "colors": [
+      [
+        "#F6E9E6",
+        "#412C37",
+        "#ECC5A6"
+      ],
+      [
+        "#F4ECDD",
+        "#36334B",
+        "#D7B5EB"
+      ]
+    ]
+  },
+  "education": {
+    "words": [
+      "教育",
+      "学习",
+      "课堂",
+      "读书",
+      "校园",
+      "考试",
+      "儿童",
+      "教学"
+    ],
+    "photos": [
+      "wooden_lounge",
+      "country_club",
+      "studio_small_03",
+      "autumn_forest_04"
+    ],
+    "icons": [
+      "book",
+      "pencil",
+      "school",
+      "ruler",
+      "bulb",
+      "notebook"
+    ],
+    "texture": "Pattern Pack Pixel",
+    "colors": [
+      [
+        "#F8EBD7",
+        "#42332C",
+        "#F2C983"
+      ],
+      [
+        "#F4F0E4",
+        "#343C32",
+        "#CFD694"
+      ]
+    ]
+  },
+  "sports": {
+    "words": [
+      "运动",
+      "锻炼",
+      "体育",
+      "跑步",
+      "健身",
+      "游泳",
+      "比赛",
+      "足球"
+    ],
+    "photos": [
+      "country_club",
+      "spruit_sunrise",
+      "wide_street_01",
+      "snow_field"
+    ],
+    "icons": [
+      "run",
+      "swimming",
+      "medal",
+      "ball-football",
+      "trophy",
+      "stopwatch"
+    ],
+    "texture": "Pattern Pack Lines",
+    "colors": [
+      [
+        "#EAF0E1",
+        "#1B382C",
+        "#BBE590"
+      ],
+      [
+        "#E4F0EF",
+        "#16383C",
+        "#8CD9BF"
+      ]
+    ]
+  },
+  "health": {
+    "words": [
+      "医疗",
+      "健康",
+      "医学",
+      "医院",
+      "睡眠",
+      "营养",
+      "科室"
+    ],
+    "photos": [
+      "photo_studio_01",
+      "studio_small_09",
+      "forest_slope",
+      "snowy_park_01"
+    ],
+    "icons": [
+      "heart",
+      "stethoscope",
+      "activity",
+      "medical-cross",
+      "thermometer",
+      "pill"
+    ],
+    "texture": "Pattern Pack Lines",
+    "colors": [
+      [
+        "#EAF0E1",
+        "#1B382C",
+        "#BBE590"
+      ],
+      [
+        "#E4F0EF",
+        "#16383C",
+        "#8CD9BF"
+      ]
+    ]
+  },
+  "food": {
+    "words": [
+      "美食",
+      "烹饪",
+      "咖啡",
+      "餐饮",
+      "菜谱",
+      "烘焙",
+      "厨房"
+    ],
+    "photos": [
+      "wooden_lounge",
+      "brown_photostudio_02",
+      "venice_sunrise",
+      "country_club"
+    ],
+    "icons": [
+      "chef-hat",
+      "cup",
+      "coffee",
+      "carrot",
+      "tools-kitchen-2",
+      "bread"
+    ],
+    "texture": "Pattern Pack",
+    "colors": [
+      [
+        "#F8EBD7",
+        "#42332C",
+        "#F2C983"
+      ],
+      [
+        "#F4F0E4",
+        "#343C32",
+        "#CFD694"
+      ]
+    ]
+  },
+  "general": {
+    "words": [
+      "生活",
+      "消费",
+      "家居",
+      "穿搭",
+      "日常",
+      "设计"
+    ],
+    "photos": [
+      "photo_studio_01",
+      "wooden_lounge",
+      "studio_small_03",
+      "venice_sunrise",
+      "autumn_forest_04"
+    ],
+    "icons": [
+      "bulb",
+      "bookmark",
+      "sparkles",
+      "layers-intersect",
+      "eye",
+      "pencil"
+    ],
+    "texture": "Pattern Pack",
+    "colors": [
+      [
+        "#F6E9E6",
+        "#412C37",
+        "#ECC5A6"
+      ],
+      [
+        "#F4ECDD",
+        "#36334B",
+        "#D7B5EB"
+      ]
+    ]
+  }
+}
