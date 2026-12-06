@@ -23,3 +23,5 @@ description: 给行业账号寻找近期可核实的热点，按热度证据、�
 将已查证、符合行业的候选写成 JSON 数组，用 `python scripts/shortlist.py candidates.json --as-of <检索时刻含时区>` 输出带窗口的候选卡。替换为实际检索时间。每个对象含 event_key（为同一事件指定相同键）、title、event_at（准确到日期时按当地零点并在卡片标明日期精度）、event_url、audience_question、proof、angle、signals。每个信号含 kind（rising/rank/discussion/coverage）、origin（最初的独立消息源）、url、observed_at、observation（实测数字或可复核描述）。脚本合并重复事件，剔除超窗、未来与缺少证据的记录，同档按独立来源数与时效排序。来源可信度、行业相关性和内容多样性仍由创作者审核。
 
 使用搜索趋势时保存查询词、地区和时间范围，将其作为搜索兴趣的证据；整个行业的人数或销量需要其他数据支持
+
+给每个候选补足作者可用的证据、能讲出反差的角度，以及一个能演示它的具体镜头。在工作台返回的 reason 中一并说明。把近期开场热度与知识本身的依据分开；常青问题可以作为自拟选题。

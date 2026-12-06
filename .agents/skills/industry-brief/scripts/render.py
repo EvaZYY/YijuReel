@@ -1,8 +1,10 @@
 """Render the illustrated article and narrated portrait video from a shared story."""
 import argparse
+import hashlib
 import json
 import math
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -143,7 +145,25 @@ def movie(scene, panel, audio, tmp, index):
     return clip
 
 
-def render(path, make_originals=None, from_originals=None):
+def master_audio(source, destination, policy):
+    """Level the final mix using measured program loudness, retaining the video packets."""
+    target="loudnorm=I={integrated_lufs}:TP={true_peak_dbfs}:LRA={loudness_range}".format(**policy)
+    scan=subprocess.run(["ffmpeg","-nostats","-hide_banner","-i",str(source),"-vn","-af",
+                         target+":print_format=json","-f","null","-"],capture_output=True,check=True)
+    log=scan.stderr.decode("utf8",errors="replace")
+    measurement,_=json.JSONDecoder().raw_decode(log[log.rindex("{"):])
+    mapping={"measured_I":"input_i","measured_TP":"input_tp","measured_LRA":"input_lra","measured_thresh":"input_thresh","offset":"target_offset"}
+    values={flag:float(measurement[key]) for flag,key in mapping.items()}
+    if not all(math.isfinite(v) for v in values.values()):
+        raise ValueError("无法测量成片响度，请检查音轨")
+    filters=target+":"+":".join(f"{flag}={v}" for flag,v in values.items())+":linear=true"
+    picture_seconds=subprocess.check_output(["ffprobe","-v","error","-select_streams","v:0",
+        "-show_entries","stream=duration","-of","csv=p=0",str(source)],text=True).strip()
+    subprocess.run(["ffmpeg","-v","error","-y","-i",str(source),"-map","0:v","-map","0:a",
+                    "-c:v","copy","-af",filters,"-ar",str(edition.RATE),"-c:a","aac","-b:a","128k",
+                    "-t",picture_seconds,"-movflags","+faststart",str(destination)],check=True)
+
+def render(path, make_originals=None, from_originals=None, reuse_originals=None, changed_scene=None):
     story = json.loads(path.read_text(encoding="utf-8-sig"))
     out = path.parent
     style = {}
@@ -180,6 +200,25 @@ def render(path, make_originals=None, from_originals=None):
               "beats":[{k:v for k,v in b.items() if k not in {"cue","cue_asset"}}
                        for scene in story["scenes"] for b in scene.get("beats",[])]}
     original = json.loads((from_originals/"shots.json").read_text(encoding="utf-8")) if from_originals else None
+    deck_plan=out/"deck-plan.json"
+    renderer_version=None
+    if story.get("custom_presenter"):
+        inputs["presenter"]=hashlib.sha256((out/"presenter.png").read_bytes()).hexdigest()
+        poses=out/"presenter-poses"
+        if poses.is_dir():
+            digest=hashlib.sha256()
+            for item in sorted(p for p in poses.rglob("*") if p.is_file()):
+                digest.update(item.relative_to(poses).as_posix().encode())
+                digest.update(item.read_bytes())
+            inputs["presenter_poses"]=digest.hexdigest()
+    if deck_plan.exists():
+        folder=Path(__file__).resolve().parents[2]/"yijureel-deck"
+        signature=hashlib.sha256()
+        for name in ("rules.json","deck.html","html_deck.py","capture.mjs","atelier.webp","host-explain.webp","host-point.webp","host-result.webp"):
+            signature.update((folder/name).read_bytes())
+        renderer_version=signature.hexdigest()
+        inputs["deck_plan"]=hashlib.sha256(deck_plan.read_bytes()).hexdigest()
+        planned_events=[s.get("events",[]) for s in json.loads(deck_plan.read_text("utf8"))["slides"]]
     plates = None
     if edited and (original is None or "materials" in original["inputs"] or "materials" in story):
         plates = materials.prepare(story,out,size)
@@ -188,18 +227,41 @@ def render(path, make_originals=None, from_originals=None):
     if original is not None:
         if original["inputs"] != inputs:
             raise ValueError("The voice or visual plan has changed. Generate a new original first.")
+    if reuse_originals:
+        old=json.loads((reuse_originals/"shots.json").read_text("utf8"))
+        if not make_originals or not deck_plan.exists() or not changed_scene or not 1<=changed_scene<=len(story["scenes"]):
+            raise ValueError("单镜重制需要有效镜号与动态原片")
+        if any(old["inputs"].get(k)!=v for k,v in inputs.items() if k!="deck_plan"):
+            raise ValueError("声音、画幅或背景已变化，不能复用旧镜头")
+        prev=json.loads((reuse_originals.parent/"deck-plan.json").read_text("utf8"))["slides"]
+        curr=json.loads(deck_plan.read_text("utf8"))["slides"]
+        if len(prev)!=len(curr) or any(a!=b for i,(a,b) in enumerate(zip(prev,curr),1) if i!=changed_scene):
+            raise ValueError("其他镜头的画面已变化")
+        if old.get("renderer_version")!=renderer_version:
+            # Older pictures may use different global CSS or a different coordinate system.
+            # Keep their authored artwork and audio, then record using one consistent renderer.
+            reuse_originals=None
     for source in urls:
         if not source["url"].startswith(("https://","http://","file:///")):
             raise ValueError("Expected a source URL")
     with tempfile.TemporaryDirectory(dir=out) as work:
         tmp = Path(work)
+        deck_rows=None
+        if deck_plan.exists() and make_originals:
+            sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"yijureel-deck"))
+            import html_deck
+            deck_rows=html_deck.compile_deck(story,out,size,tmp,plates=plates,scene_number=changed_scene if reuse_originals else None)
         clips = []
         for i, scene in enumerate(story["scenes"], 1):
             refs = scene["sources"]
             if (not refs and not scene.get("original")) or any(not isinstance(ref,int) or not 1<=ref<=len(urls) for ref in refs):
                 raise ValueError(f"Missing or invalid sources in scene {i}")
             img = f"cards/{i:03}.png"
-            if not make_originals:
+            if from_originals and deck_plan.exists():
+                shots_here=[s for s in original["shots"] if s["scene"]==i]
+                last=shots_here[-1]
+                subprocess.run(["ffmpeg","-v","error","-y","-ss",str(max(0,last["frames"]-3)/edition.FPS),"-i",str(from_originals/last["file"]),"-frames:v","1",str(out/img)],check=True)
+            elif not make_originals:
                 panel = card(story, scene, i,plates)
                 panel.save(out / img)
             if edited:
@@ -218,8 +280,20 @@ def render(path, make_originals=None, from_originals=None):
                         shot["asset"] = out / shot["asset"]
                     number = len(clips) + 1
                     if from_originals:
+                        if deck_plan.exists():
+                            events=planned_events[i-1]
+                            offset=sum(s["frames"] for s in original["shots"] if s["scene"]==i and s["beat"]<j)/edition.FPS
+                            end=offset+original["shots"][number-1]["frames"]/edition.FPS
+                            shot["sound_events"]=[dict(e,start=e["start"]-offset) for e in events if offset<=e["start"]<end]
+                            if story.get("event_sound"):
+                                for event in shot["sound_events"]:event["file"]=out/story["event_sound"]
                         clip = edition.finish_original(from_originals/f"shot-{number:04}.mkv",
                                  shot,number,tmp,size,style.get("caption_chars",18))
+                    elif reuse_originals and i!=changed_scene:
+                        clip=tmp/f"shot-{number:04}.mkv"
+                        shutil.copyfile(reuse_originals/clip.name,clip)
+                    elif deck_rows is not None:
+                        clip=html_deck.shot(tmp,number,deck_rows)
                     else:
                         if plates:
                             folder,count = plates
@@ -243,8 +317,17 @@ def render(path, make_originals=None, from_originals=None):
         final = tmp/"video.mp4"
         mux = ["ffmpeg","-loglevel","error","-y","-f","concat","-safe","1","-i",manifest.name]
         if edited and story.get("music") and not make_originals:
+            if original:
+                duration=sum(shot["frames"] for shot in original["shots"])/edition.FPS
+            else:
+                duration=sum(float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration",
+                             "-of","csv=p=0",str(clip)])) for clip in clips)
+            fade_in=min(0.8,duration/3)
+            fade_out=min(2.0,duration/3)
             mux.extend(["-stream_loop","-1","-i",(out/story["music"]).resolve(),"-filter_complex",
-                        "[1:a]volume=0.07[bed];[0:a][bed]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95[a]",
+                        f"[1:a]volume=0.07,afade=t=in:d={fade_in},afade=t=out:st={duration-fade_out}:d={fade_out}[bed];"
+                        "[0:a]asplit[voice][key];[bed][key]sidechaincompress=threshold=0.04:ratio=3:attack=20:release=220[under];"
+                        "[voice][under]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95[a]",
                         "-map","0:v","-map","[a]","-c:v","copy","-c:a","aac"])
         else:
             mux.extend(["-c:v","copy","-c:a","aac" if edited else "copy"])
@@ -255,10 +338,16 @@ def render(path, make_originals=None, from_originals=None):
             final.rename(bundle/"original.mp4")
             for clip in clips:
                 clip.rename(bundle/clip.name)
-            (bundle/"shots.json").write_text(json.dumps({"fps":edition.FPS,"inputs":inputs,"shots":shots},
+            (bundle/"shots.json").write_text(json.dumps({"fps":edition.FPS,"inputs":inputs,"shots":shots,"renderer_version":renderer_version},
                         ensure_ascii=False,indent=2),encoding="utf-8")
             bundle.rename(make_originals)
             return
+        if edited and deck_plan.exists():
+            rules_path=Path(__file__).resolve().parents[2]/"yijureel-deck/rules.json"
+            settings=json.loads(rules_path.read_text("utf8"))["audio_master"]
+            mastered=tmp/"mastered.mp4"
+            master_audio(final,mastered,settings)
+            final=mastered
         final.replace(out/"video.mp4")
     sources = "".join(f'<li id="src-{i}"><a href="{escape(s["url"])}">{escape(s["title"])}</a></li>' for i,s in enumerate(urls,1))
     title = escape(story["title"])
@@ -272,6 +361,8 @@ if __name__ == "__main__":
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--make-originals",type=Path,help="Create a new clean narrated shot bundle")
     group.add_argument("--from-originals",type=Path,help="Finish a previously generated shot bundle")
+    parser.add_argument("--reuse-originals",type=Path)
+    parser.add_argument("--scene",type=int)
     args = parser.parse_args()
     render(args.story.resolve(), args.make_originals.resolve() if args.make_originals else None,
-           args.from_originals.resolve() if args.from_originals else None)
+           args.from_originals.resolve() if args.from_originals else None,args.reuse_originals,args.scene)

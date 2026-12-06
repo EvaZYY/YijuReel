@@ -17,3 +17,5 @@ description: 将已经审定的文章或口播稿转成可重剪的有声原片�
 2. `python ../industry-brief/scripts/render.py <作品>/story.json --make-originals <作品>/originals` 写入一个新目录，含有干净人声的 original.mp4、可单独剪辑的 shot-*.mkv、记录镜号与帧数的 shots.json。原片保留内容所需的图中文字，叠加字幕、提示音、背景音乐留到精剪。改稿时生成新版本目录以便回溯。
 3. 精剪时运行 `python ../industry-brief/scripts/render.py <作品>/story.json --from-originals <作品>/originals`。它读取真实逐镜文件，叠加字幕、提示音和可选的本地音乐，生成 video.mp4、article.html 和 cards。只调字幕长度、提示音或音乐可复用原片。更换口播、人物画面、参考色或素材文件时，重做受影响的原片版本。
 4. 把定稿快照、原片清单和最终成片交给[审核优化](../yijureel-review/SKILL.md)。
+
+逐镜保留场景、主体与证据的独立素材。渲染先完成 shot-assets.json 与 deck-plan.json，再生成带旁白的干净镜头。局部画面修订可由工作台生成独立版本，复用源作品未改变的原片及配音。默认浏览器渲染器支持免费本机出片。

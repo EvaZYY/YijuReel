@@ -1,0 +1,128 @@
+{
+  "title_chars": 20,
+  "label_chars": 16,
+  "max_labels": 9,
+  "max_shapes": 160,
+  "host": true,
+  "atelier_keywords": ["教程", "贴纸", "像素", "剪辑", "插画", "绘画", "设计工具"],
+  "audio_master": {"integrated_lufs": -16, "true_peak_dbfs": -1.5, "loudness_range": 11},
+  "texture": "kenney/pattern-pack-lines-thin-default-256px-pattern-0008",
+  "asset_groups": {
+    "实验": [
+      "tabler/ruler-2",
+      "tabler/vector-triangle",
+      "tabler/hand-finger",
+      "tabler/pencil",
+      "tabler/tools"
+    ],
+    "科技": [
+      "tabler/cpu",
+      "tabler/server",
+      "tabler/database",
+      "tabler/device-mobile"
+    ],
+    "商业": [
+      "tabler/building-bank",
+      "tabler/chart-bar",
+      "tabler/calendar",
+      "tabler/users"
+    ],
+    "自然": [
+      "tabler/leaf",
+      "tabler/moon",
+      "tabler/sun",
+      "tabler/droplet"
+    ],
+    "通用": [
+      "tabler/target",
+      "tabler/arrows-exchange",
+      "tabler/list-numbers",
+      "tabler/clock"
+    ]
+  },
+  "palette": {
+    "paper": "#f6f1e5",
+    "ink": "#163e36",
+    "accent": "#c6562f"
+  },
+  "visual_priorities": [
+    "可演示的机制→动画",
+    "同口径数据→图表",
+    "事件→时间线",
+    "按对象和动作选取素材，优先复用能解释句意的素材。"
+  ],
+  "content_service": {
+    "shot_cards": {
+      "parts": ["mechanism", "拆开结构", "同一零件身份贯穿拆解、定位与装回，动作结束保留参照轮廓。"],
+      "cause": ["mechanism", "条件与结果", "只改变一个条件，先让观众预测，再揭示结果。"],
+      "pipeline": ["process", "一步一产物", "同一实例从输入经过操作到输出；上一镜结果成为下一步输入。"],
+      "interface": ["process", "局部操作", "展示有权使用的界面或标示为示意的控件，聚焦操作点并放大结果。"],
+      "overlay": ["comparison", "对齐前后态", "固定尺寸、坐标和背景，叠影或切换突出唯一差异。"],
+      "options": ["comparison", "并列选择", "同尺度依次展开候选，留出选择时间再显示条件。"],
+      "units": ["chart", "单位点阵", "一个点代表固定数量，先交代总量，再点亮有依据的子集。"],
+      "trend": ["chart", "同轴趋势", "标明单位和时间跨度，两组数据使用相同尺度。"],
+      "sequence": ["timeline", "顺序与节点", "当前节点随口播点亮，保留已完成的位置。"],
+      "source": ["evidence", "证据特写", "突出一处原始证据，保留必要出处、范围和读图停留。"]
+    },
+    "readability": {"min_label_seconds": 0.8, "characters_per_second": 6, "caption_characters_per_second": 13, "sample_seconds": 0.25},
+    "default_sound": {"interface": "click", "overlay": "resolve", "sequence": "click", "cause": "sweep"},
+    "patterns": {
+      "mechanism": "用同一组参数驱动主体、连接件和指示线，保留参考位置。",
+      "process": "沿一个实例逐步传递对象，让当前步骤、输入和输出对应。",
+      "comparison": "并排或叠影，控制公共条件，同时显出变化前后。",
+      "chart": "只绘制定稿有依据、口径一致的数据。保留单位、基准及出处，关键数值出现时突出对应标记。",
+      "timeline": "用已核实的先后关系逐点展开事件，只为有日期的事件标注日期。",
+      "evidence": "展示可辨读的引语、原始数据或实物细节，标明出处，允许静读。"
+    },
+    "static_patterns": ["evidence"],
+    "materials": {
+      "search_order": ["现场或环境", "解释动作的实物", "参照物或标尺", "证据细节"],
+      "selection": "优先组合职责不同的本地素材；每件写明用途。用户指定素材优先。抽象图形可自绘，背景、装饰和粒子不得掩盖证据。",
+      "variation": "有合适候选时，可在建立现场、演示主体、局部特写间切换，连续镜头只复用有助于跟踪的对象。"
+    },
+    "on_screen_copy": "每镜一个观察问题，只上屏必要的对象名、结论或读数，避免标题、图例、字幕三处复述。",
+    "label_guidance": "优先安排零至三个短标签；坐标刻度、证据出处和单位按实际阅读需要保留，仍遵守 max_labels 和 label_chars。",
+    "motion": "用口播原词触发状态变化；一次建立一个焦点，保留结果供辨认。机械演示维持约束，图表保持尺度。",
+    "timing": "先按实录配音确定段落边界，再分配演示和阅读时间；步骤间转移视线，结论或复杂读数处留停顿。",
+    "presenter": "星眸书伴在开场提出问题，转折时引导视线，结尾收束；读图时缩至边缘，为证据留整块画布。模板支持左右构图或缩小出镜；指向具体物体时在图内高亮或画引线。",
+    "continuity": "延续同一案例的对象、方位和语义色；景别随讲解变化。换主题时可换色系或镜头距离。",
+    "review": ["并排检视各镜构图、素材用途和焦点", "对照触发前与结果帧，检查关键状态及物理或数据约束", "静音识别变化，静读页能看清来源、单位和结论"]
+  },
+  "subtitle_safe_fraction": 0.13,
+  "staging": {
+    "pilot_min_scenes": 4,
+    "modes": {
+      "scene": "展示场景、提出问题或交代操作位置。环境清晰，人物与主体图解各自独立。",
+      "detail": "展示步骤差异、原始证据或精确读数。虚化环境，前景图解清晰。"
+    },
+    "chapter_chars": 6,
+    "chapter_guidance": "用短动词或对象名标明观众正在做哪一步；连续讲同一步时沿用同名章节。流程较长时先交代全貌，再进入局部。"
+  },
+  "themes": {
+    "field": {
+      "paper": "#f6f1e5",
+      "ink": "#163e36",
+      "accent": "#c6562f"
+    },
+    "blueprint": {
+      "paper": "#18323b",
+      "ink": "#e8eedc",
+      "accent": "#e8a360"
+    },
+    "amber": {
+      "paper": "#f4e6c9",
+      "ink": "#523926",
+      "accent": "#bd643e"
+    },
+    "lilac": {
+      "paper": "#ede7f7",
+      "ink": "#383050",
+      "accent": "#845dac"
+    }
+  },
+  "compositions": [
+    "presenter-right",
+    "presenter-left",
+    "wide"
+  ]
+}

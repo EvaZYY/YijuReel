@@ -1,5 +1,6 @@
 """Generate beat-aligned Mandarin narration with local Qwen CustomVoice."""
 import json
+import hashlib
 import os
 import subprocess
 import sys
@@ -68,14 +69,27 @@ def synthesize(path):
     engine = settings.get("engine","qwen")
     if engine != "qwen":
         raise ValueError("The bundled voice menu uses the local qwen engine.")
-    write = qwen_writer(settings)
+    write=None
+    index=folder/"takes.json"
+    takes=json.loads(index.read_text("utf8")) if index.exists() else {}
+    active={}
     for i, scene in enumerate(story["scenes"], 1):
         segments = [(f"{i:03}-{j:02}", b["voice"]) for j,b in enumerate(scene.get("beats", []),1)]
         for name, words in segments or [(f"{i:03}", scene["voice"])]:
             target = folder / f"{name}.wav"
+            key=hashlib.sha256(json.dumps([settings,words],sort_keys=True,ensure_ascii=False).encode()).hexdigest()
+            active[name]=key
+            if target.exists() and takes.get(name)==key:
+                continue
+            if write is None:write=qwen_writer(settings)
             temp = target.with_suffix(".part.wav")
             write(temp, words)
             temp.replace(target)
+            takes[name]=key
+            pending=index.with_suffix(".tmp")
+            pending.write_text(json.dumps(takes),"utf8");pending.replace(index)
+    pending=index.with_suffix(".tmp")
+    pending.write_text(json.dumps(active),"utf8");pending.replace(index)
 
 
 if __name__ == "__main__":

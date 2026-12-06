@@ -1,0 +1,26 @@
+{
+  "atelier/cursor": {
+    "purpose": "搜索、点击与选择",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 38 42\"><path d=\"M3 3 L7 32 L14 24 L23 37 L30 32 L21 20 L33 18 Z\" fill=\"#fff6d3\" stroke=\"#573925\" stroke-width=\"2\"/></svg>"
+  },
+  "atelier/photo-mat": {
+    "purpose": "承托场景图片或作品预览，图片放在中间",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 300 225\"><rect x=\"6\" y=\"10\" width=\"288\" height=\"210\" rx=\"7\" fill=\"#a78965\" opacity=\".38\"/><rect x=\"3\" y=\"5\" width=\"288\" height=\"209\" rx=\"7\" fill=\"#fff8ea\" stroke=\"#d9cbb2\"/><path d=\"M111 8 l4 -6 71 3 -2 13 -70 -2z\" fill=\"#d4b16e\" opacity=\".83\"/></svg>"
+  },
+  "atelier/film-strip": {
+    "purpose": "连续姿势、时间线或逐帧演示",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 110\"><rect x=\"2\" y=\"2\" width=\"316\" height=\"106\" rx=\"6\" fill=\"#374140\"/><rect x=\"12\" y=\"8\" width=\"12\" height=\"5\" rx=\"1\" fill=\"#f2dcb9\"/><rect x=\"12\" y=\"96\" width=\"12\" height=\"5\" rx=\"1\" fill=\"#f2dcb9\"/><rect x=\"38\" y=\"8\" width=\"12\" height=\"5\" rx=\"1\" fill=\"#f2dcb9\"/><rect x=\"38\" y=\"96\" width=\"12\" height=\"5\" rx=\"1\" fill=\"#f2dcb9\"/><rect x=\"64\" y=\"8\" width=\"12\" height=\"5\" rx=\"1\" fill=\"#f2dcb9\"/><rect x=\"64\" y=\"96\" width=\"12\" height=\"5\" rx=\"1\" fill=\"#f2dcb9\"/><rect x=\"90\" y=\"8\" width=\"12\" height=\"5\" rx=\"1\" fill=\"#f2dcb9\"/><rect x=\"90\" y=\"96\" width=\"12\" height=\"5\" rx=\"1\" fill=\"#f2dcb9\"/><rect x=\"116\" y=\"8\" width=\"12\" height=\"5\" rx=\"1\" fill=\"#f2dcb9\"/><rect x=\"116\" y=\"96\" width=\"12\" height=\"5\" rx=\"1\" fill=\"#f2dcb9\"/><rect x=\"142\" y=\"8\" width=\"12\" height=\"5\" rx=\"1\" fill=\"#f2dcb9\"/><rect x=\"142\" y=\"96\" width=\"12\" height=\"5\" rx=\"1\" fill=\"#f2dcb9\"/><rect x=\"168\" y=\"8\" width=\"12\" height=\"5\" rx=\"1\" fill=\"#f2dcb9\"/><rect x=\"168\" y=\"96\" width=\"12\" height=\"5\" rx=\"1\" fill=\"#f2dcb9\"/><rect x=\"194\" y=\"8\" width=\"12\" height=\"5\" rx=\"1\" fill=\"#f2dcb9\"/><rect x=\"194\" y=\"96\" width=\"12\" height=\"5\" rx=\"1\" fill=\"#f2dcb9\"/><rect x=\"220\" y=\"8\" width=\"12\" height=\"5\" rx=\"1\" fill=\"#f2dcb9\"/><rect x=\"220\" y=\"96\" width=\"12\" height=\"5\" rx=\"1\" fill=\"#f2dcb9\"/><rect x=\"246\" y=\"8\" width=\"12\" height=\"5\" rx=\"1\" fill=\"#f2dcb9\"/><rect x=\"246\" y=\"96\" width=\"12\" height=\"5\" rx=\"1\" fill=\"#f2dcb9\"/><rect x=\"272\" y=\"8\" width=\"12\" height=\"5\" rx=\"1\" fill=\"#f2dcb9\"/><rect x=\"272\" y=\"96\" width=\"12\" height=\"5\" rx=\"1\" fill=\"#f2dcb9\"/><rect x=\"298\" y=\"8\" width=\"12\" height=\"5\" rx=\"1\" fill=\"#f2dcb9\"/><rect x=\"298\" y=\"96\" width=\"12\" height=\"5\" rx=\"1\" fill=\"#f2dcb9\"/><rect x=\"12\" y=\"20\" width=\"92\" height=\"69\" rx=\"3\" fill=\"#eee3cb\"/><rect x=\"114\" y=\"20\" width=\"92\" height=\"69\" rx=\"3\" fill=\"#eee3cb\"/><rect x=\"216\" y=\"20\" width=\"92\" height=\"69\" rx=\"3\" fill=\"#eee3cb\"/></svg>"
+  },
+  "atelier/focus-corners": {
+    "purpose": "放在真实截图控件边缘",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 180 100\"><path d=\"M4 28V4H30 M150 4H176V28 M176 72V96H150 M30 96H4V72\" fill=\"none\" stroke=\"#ec9951\" stroke-width=\"5\" stroke-linecap=\"round\"/></svg>"
+  },
+  "atelier/ink-arrow": {
+    "purpose": "指向条件、运动方向或观察点",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 164 84\"><path d=\"M5 68 C40 66 26 13 73 19 S113 62 153 13 M131 15 L155 10 L149 35\" fill=\"none\" stroke=\"#97532e\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"
+  },
+  "atelier/paper-stack": {
+    "purpose": "逐项翻开多张步骤卡",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 250 175\"><rect x=\"11\" y=\"14\" width=\"225\" height=\"150\" rx=\"9\" fill=\"#daab6c\" transform=\"rotate(3 125 87)\"/><rect x=\"9\" y=\"11\" width=\"225\" height=\"150\" rx=\"9\" fill=\"#f1d5a6\" transform=\"rotate(-3 125 87)\"/><rect x=\"9\" y=\"8\" width=\"225\" height=\"150\" rx=\"9\" fill=\"#fff5e4\" stroke=\"#c7b299\"/></svg>"
+  }
+}

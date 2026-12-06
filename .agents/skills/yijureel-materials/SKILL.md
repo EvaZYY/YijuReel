@@ -30,3 +30,11 @@ python scripts/materials.py export studio/cue assets/cue.wav
 ```
 
 作品的 materials 子目录保存选中素材编号、画幅、配色种子和可复用底图。资源授权见[许可清单](licenses/NOTICE.md)。
+
+## 可选本机素材
+
+随包内置 Piskel 像素编辑器和 Excalidraw 白板的实截图，提及其名称时自动匹配。为真实产品界面建库时，使用下方导入命令并加 `--entity "软件或网站全名"`。这表示同意工作台在后续稿件提及该名称时自动使用这张图。title 写清平台、版本、界面和可展示的控件，source 填原始页面或授权出处。用户明确选中的同名素材优先。截图中遮去个人信息并核实界面仍对应所讲操作；公开可浏览的官网图须另核对其分发范围。
+
+使用本机目录、程序绘图、Kenney/Poly Haven CC0、Tabler MIT、Noto OFL 和本地 Qwen 音色。按需从 VSCO 2 Community Edition（CC0）挑单件采样制作原创音乐；Freesound 逐条核对原页面并登记 CC0 或 CC BY 4.0。可用本机许可适合的模型制作叙事插画，记录模型与输入来源。只将再分发范围明确的资产放入发行包。
+
+在工作台项目根目录运行 `python .agents/skills/yijureel-materials/scripts/import_media.py 文件 --kind image --title 名称 --source 原始资产页面 --license CC0-1.0` 将已核实的离线素材导入私库。kind 可选 image、sound、music；CC-BY-4.0 须加 `--author 署名`；自有或已授权资源使用 user-authorized 并记录授权出处。刷新工作台即可选择。本地库不随仓库发行，署名写入每次成片的图文包。独立制作时也须随交付保留许可、来源及改动说明。

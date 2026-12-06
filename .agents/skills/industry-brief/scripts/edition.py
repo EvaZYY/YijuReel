@@ -273,8 +273,38 @@ def speech_frames(audio, trim):
     return speech, levels
 
 
-def write_mix(speech, wav, cue, cue_asset=None):
+def write_mix(speech, wav, cue, cue_asset=None, events=()):
     mixed=speech.copy()
+    tones={"click":(980,.07,-900),"sweep":(290,.25,900),"resolve":(630,.34,0),
+           "paper":(250,.21,-180),"type":(700,.26,0),"pop":(460,.13,-850)}
+    for event in events:
+        hz,duration,glide=tones[event["sound"]]
+        start=round(event["start"]*RATE)
+        if event.get("file"):
+            raw=subprocess.check_output(["ffmpeg","-v","error","-i",event["file"],"-t","0.5","-ac","1","-ar",str(RATE),"-f","s16le","-"])
+            sample=np.frombuffer(raw,dtype="<i2").astype(float)[:max(0,len(mixed)-start)]
+            if start>=0 and sample.size:
+                mixed[start:start+len(sample)]+=sample*(900/max(1,np.max(np.abs(sample))))
+            continue
+        length=min(round(duration*RATE),len(mixed)-start)
+        if start<0 or length<=0:continue
+        t=np.arange(length)/RATE
+        phase=2*np.pi*(hz*t+glide*t*t)
+        signal=np.sin(phase)
+        envelope=np.minimum(1,t/.005)*np.exp(-4*t/duration)
+        if event["sound"] in ("paper","sweep"):
+            noise=np.random.default_rng(91).standard_normal(length)
+            signal=.24*np.diff(noise,prepend=noise[0])+.22*signal
+            envelope=np.sin(np.pi*t/duration)**1.3
+        elif event["sound"]=="resolve":
+            signal=.56*signal+.56*np.sin(2*np.pi*945*t)*np.clip((t-.075)/.02,0,1)
+        elif event["sound"]=="type":
+            envelope=np.zeros_like(t)
+            for hit in (0,.071,.164):
+                age=np.maximum(0,t-hit)
+                envelope+=np.minimum(1,age/.002)*np.exp(-age/.011)
+            signal=.52*signal+.48*np.sin(2.65*phase)
+        mixed[start:start+length]+=1850*signal*envelope
     if cue:
         if cue_asset:
             data=subprocess.check_output(["ffmpeg","-v","error","-i",cue_asset,"-t","0.5",
@@ -377,7 +407,7 @@ def finish_original(source, shot, number, tmp, size, caption_chars):
         entries.extend([f"file '{filename}'", "option framerate 30", f"duration {frames/FPS:.9f}"])
     entries.extend([f"file '{filename}'", "option framerate 30"])
     (tmp/"captions.txt").write_text("\n".join(entries), encoding="ascii")
-    write_mix(speech, tmp/"mix.wav", shot["kind"] != "host" and shot.get("cue", True),shot.get("cue_asset"))
+    write_mix(speech, tmp/"mix.wav", shot["kind"] != "host" and shot.get("cue", True),shot.get("cue_asset"),shot.get("sound_events",[]))
     clip = tmp / f"finished-{number:04}.mkv"
     subprocess.run(["ffmpeg","-v","error","-y","-i",source,"-f","concat","-safe","0",
                     "-i","captions.txt","-i","mix.wav","-filter_complex",

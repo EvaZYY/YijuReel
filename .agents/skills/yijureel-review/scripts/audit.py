@@ -71,11 +71,22 @@ def audit(path, approved_file, originals):
     if not {"audio", "video"} <= streams.keys():
         errors.append("成片缺少音频流或视频流")
     peak = None
+    reading_file=root/"readability.json"
+    if reading_file.exists():
+        for row in read(reading_file)["warnings"]:
+            warnings.append(f"第 {row['scene']} 镜 {row.get('layout','')}「{row['text']}」{row['reason']}（{row['seconds']} 秒）")
+    subtitles=root/"subtitle-readability.json"
+    if subtitles.exists():
+        for row in read(subtitles):
+            warnings.append(f"第 {row['scene']} 镜「{row['text']}」{row['reason']}（{row['seconds']} 秒）")
+    loudness=None
     if "audio" in streams:
         levels = subprocess.run(["ffmpeg","-hide_banner","-nostats","-i",media,"-vn","-af",
-                     "volumedetect","-f","null","-"],capture_output=True,check=True).stderr
+                     "ebur128,volumedetect","-f","null","-"],capture_output=True,check=True).stderr
         match = re.search(rb"max_volume:\s*([-\d.]+) dB", levels)
         peak = float(match[1]) if match else None
+        integrated=re.findall(rb"I:\s*([-\d.]+) LUFS",levels)
+        if integrated:loudness=float(integrated[-1])
         if peak is None or peak < -60:
             errors.append("音轨电平极低或未能测量")
     target = approved.get("target_seconds")
@@ -107,7 +118,7 @@ def audit(path, approved_file, originals):
     if abs(seconds-frame/fps) > .12:
         errors.append("逐镜时间线与成片总时长不一致")
     return {"technical_status":"fail" if errors else "warning" if warnings else "pass",
-            "target_seconds":target,"measured_seconds":seconds,"peak_dbfs":peak,
+            "target_seconds":target,"measured_seconds":seconds,"peak_dbfs":peak,"integrated_lufs":loudness,
             "errors":errors,"warnings":warnings,"timeline":timeline,
             "editorial_review":"需实看片听音并核对证据、开头承诺和字幕可读性"}
 

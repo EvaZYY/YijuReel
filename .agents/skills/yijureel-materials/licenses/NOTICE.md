@@ -14,3 +14,7 @@
 Kenney 的视觉文件来自公开 CC0 分发快照 `3694c6879e487c108f55677be7dd2ca75b07cc3b`，音频快照为 `45df48c4d45f8716216b1a9e22df0b69cd9f5932`。[视觉快照](https://github.com/shorepine/kenney/tree/3694c6879e487c108f55677be7dd2ca75b07cc3b) · [音频快照](https://github.com/ETdoFresh/kenney.nl/tree/45df48c4d45f8716216b1a9e22df0b69cd9f5932) · [CC0 许可](https://creativecommons.org/publicdomain/zero/1.0/)
 
 带 studio/ 前缀的纸纹、网格、家具和提示音由本项目程序绘制或合成。随包主持人星眸书伴适用[角色使用许可](../../../../CHARACTER-LICENSE.md)。用户自行上传的照片、参考片、音乐及片中可识别的人物或商标，按各自权利使用；第三方许可清单只覆盖这里列出的资源。
+
+工作室套件含本项目生成的午后版画工作室环境和六件自绘纸面元素。三件星眸书伴全身姿态沿用角色专属许可。
+
+真实界面库包含本项目截取并压缩的两个空白编辑器画面。Piskel 网页版的工具栏、逐帧及图层视图出自 Piskel contributors 的 [Apache-2.0 项目](https://github.com/piskelapp/piskel)，附[许可原文](piskel-LICENSE.txt)。Excalidraw 网页版的画布与工具栏截图经过裁切，界面源自 [Excalidraw 项目](https://github.com/excalidraw/excalidraw)，Copyright (c) 2020 Excalidraw，附 [MIT 原文](excalidraw-LICENSE.txt)。出现这些截图的作品附上对应许可，软件名称和标识用于辨认产品。

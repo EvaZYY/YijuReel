@@ -41,6 +41,7 @@ def analyze(video, directory):
     sheet = Image.new("RGB", (768, 4*156), "#161c19")
     draw = ImageDraw.Draw(sheet)
     hues = Counter()
+    luminance=[]
     for i in range(12):
         t = min(max(0, duration-.25), duration*(i+.5)/12)
         data = ff("-ss", t, "-i", video, "-frames:v", 1, "-vf",
@@ -49,6 +50,7 @@ def analyze(video, directory):
         if not data:
             continue
         pic = Image.open(io.BytesIO(data)).convert("RGB")
+        luminance.append(float(np.array(pic.convert("L").resize((40,40))).mean())/255)
         x,y = (i%3)*256, (i//3)*156
         sheet.paste(pic, (x+(256-pic.width)//2, y+(130-pic.height)//2))
         draw.text((x+6,y+132), f"{int(t)//60:02}:{t%60:04.1f}", fill="white")
@@ -64,6 +66,9 @@ def analyze(video, directory):
     landscape = stream["width"] > stream["height"]
     median = round(statistics.median(lengths),2) if cuts else None
     profile = {"duration_seconds": duration, "sample_hz": hz, "estimated_cuts": cuts,
+               "observations":{"shot_seconds_quartiles":[round(float(v),2) for v in np.percentile(lengths,[25,50,75])],
+                               "mean_luminance":round(float(np.mean(luminance)),3) if luminance else None,
+                               "sample_times":[round(min(max(0,duration-.25),duration*(i+.5)/12),2) for i in range(12)]},
                "median_shot_seconds": median, "samples": "reference.jpg",
                "style": {"format": "landscape" if landscape else "portrait", "accent": color,
                          "caption_chars": 13 if median and median < 3 else 18}}

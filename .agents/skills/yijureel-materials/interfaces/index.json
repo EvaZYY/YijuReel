@@ -1,0 +1,24 @@
+[
+  {
+    "id": "c552314f0ce179fd984debfc8393dcf1081cbd28fb828f99b2889b35d29e643c",
+    "entity": "Piskel",
+    "title": "Piskel 网页版 · 逐帧像素编辑器",
+    "source": "https://www.piskelapp.com/p/create/sprite/",
+    "author": "Piskel contributors",
+    "license": "Apache-2.0",
+    "file": "piskel.webp",
+    "notice": "piskel-LICENSE.txt",
+    "kind": "image"
+  },
+  {
+    "id": "8f8f03b32830dd9eaf46654de24b1d8fb2bb810ccaee19be797c737207e29932",
+    "entity": "Excalidraw",
+    "title": "Excalidraw 网页版 · 画布与形状工具",
+    "source": "https://excalidraw.com/",
+    "author": "Copyright (c) 2020 Excalidraw",
+    "license": "MIT",
+    "file": "excalidraw.webp",
+    "notice": "excalidraw-LICENSE.txt",
+    "kind": "image"
+  }
+]

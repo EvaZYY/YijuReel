@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>讲解镜头卡 · 一句成片</title>
+<style>
+body{margin:0 auto;max-width:1100px;padding:4vw;background:#faf8f2;color:#163e36;font:17px/1.6 system-ui,sans-serif}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:1.2rem}article{padding:1rem;background:white;border:1px solid #d9dfd5;border-radius:.8rem}svg{width:100%;background:#edf3e9;border-radius:.4rem}h2{font-size:1.1rem;margin:.6rem 0}p{margin:0}button{color:inherit;border:1px solid #869b87;background:white;padding:.4rem .8rem;border-radius:.5rem;margin-bottom:1rem}
+</style>
+<h1>讲解镜头卡</h1><button id="motion">暂停动画</button><main></main>
+<script>
+const ink='#164a40',accent='#c55a37';
+function anim(attr,values){return '<animate attributeName="'+attr+'" values="'+values+'" dur="3s" repeatCount="indefinite"/>'}
+function rect(x,y,w,h,fill,child=''){return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="3" fill="'+fill+'">'+child+'</rect>'}
+function dot(x,y,color,child=''){return '<circle cx="'+x+'" cy="'+y+'" r="6" fill="'+color+'">'+child+'</circle>'}
+const axis='<path d="M18 18V80H193" fill="none" stroke="'+ink+'" stroke-width="2"/>';
+const demos={
+  parts:rect(66,35,44,28,ink,anim('x','66;39;39;66'))+rect(111,35,44,28,accent,anim('x','111;138;138;111')),
+  cause:rect(26,62,148,9,ink)+dot(50,50,accent,anim('cx','50;50;159;159;50')),
+  pipeline:[38,99,160].map(x=>rect(x,34,21,25,ink)).join('')+dot(45,68,accent,anim('cx','45;45;106;167;167')),
+  interface:rect(30,17,148,64,ink)+rect(40,27,75,7,'#bdd5b4')+rect(107,49,55,17,accent,anim('opacity','.3;1;1;.3')),
+  overlay:rect(40,27,92,43,'#9caeaa')+rect(40,27,92,43,accent,anim('width','92;125;125;92')+anim('opacity','.2;.65;.65;.2')),
+  options:[32,85,138].map((x,i)=>rect(x,28,38,45,i===1?accent:ink,anim('y',i===1?'28;18;18;28':'28;28;28;28'))).join(''),
+  units:Array.from({length:24},(_,i)=>dot(38+(i%8)*19,27+Math.floor(i/8)*20,i<6?accent:ink,i<6?anim('opacity','.2;1;1;.2'):'')).join(''),
+  trend:axis+'<path d="M26 68L70 58L108 63L175 25" fill="none" stroke="'+accent+'" stroke-width="5" stroke-dasharray="180">'+anim('stroke-dashoffset','180;0;0;180')+'</path>',
+  sequence:rect(28,47,151,3,ink)+[38,99,168].map(x=>dot(x,48,ink)).join('')+dot(38,48,accent,anim('cx','38;38;99;168;168')),
+  source:rect(42,15,126,69,'#c9d9c2')+[28,42,56].map(y=>rect(54,y,82,4,ink)).join('')+rect(53,46,74,3,accent,anim('width','1;74;74;1'))
+};
+let paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function applyMotion(){document.querySelectorAll('svg').forEach(el=>paused?el.pauseAnimations():el.unpauseAnimations());document.querySelector('button').textContent=paused?'播放动画':'暂停动画'}
+document.querySelector('button').onclick=()=>{paused=!paused;applyMotion()};
+fetch('/shot-card-data').then(r=>r.json()).then(cards=>{
+  for(const [id,[,name,guide]] of Object.entries(cards)){
+    const card=document.createElement('article');
+    card.innerHTML='<svg viewBox="0 0 208 96" aria-hidden="true">'+(demos[id]||'')+'</svg><h2></h2><p></p>';
+    card.querySelector('h2').textContent=name;card.querySelector('p').textContent=guide;
+    document.querySelector('main').append(card);
+  }applyMotion();
+}).catch(()=>document.querySelector('main').textContent='镜头卡暂时无法加载，请刷新重试。');
+</script></html>

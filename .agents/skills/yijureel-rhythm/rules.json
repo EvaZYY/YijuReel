@@ -1,0 +1,8 @@
+{
+  "holds": {
+    "pivot": {"label":"转折", "seconds":0.30},
+    "predict": {"label":"留给观众预测", "seconds":0.80},
+    "read": {"label":"读图或比较", "seconds":1.20},
+    "land": {"label":"结论落点", "seconds":0.65}
+  }
+}
