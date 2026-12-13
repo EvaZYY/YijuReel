@@ -1,5 +1,6 @@
 """Run with python web/studio.py. All production files stay on this computer."""
 import json
+import line_edit
 import hashlib
 import base64
 import io
@@ -23,6 +24,7 @@ from urllib.parse import quote, urlsplit
 WEB = Path(__file__).resolve().parent
 ROOT = WEB.parent
 SKILLS = ROOT / ".agents/skills"
+sys.path.insert(0,str(SKILLS/"yijureel-captions"))
 RHYTHM = SKILLS / "yijureel-rhythm"
 sys.path.insert(0,str(RHYTHM))
 import rhythm
@@ -32,6 +34,7 @@ sys.path.insert(0,str(SKILLS/"yijureel-materials/scripts"))
 import import_media
 MAIN = SKILLS / "industry-brief"
 DATA = ROOT / ".studio"
+ROOMS=("night","attic","garden","craft","sunset","hall")
 PORT = int(os.getenv("YIJUREEL_PORT", "8791"))
 VOICES = "Serena Vivian Ono_Anna Sohee Uncle_Fu Dylan Eric Ryan Aiden Kid-Sun Kid-Moon".split()
 FORMATS = {"16:9":"landscape","9:16":"portrait","4:3":"landscape-4x3","3:4":"portrait-3x4"}
@@ -116,12 +119,50 @@ def draft_data(data):
             section=sections[-1]
             section["rhythm"]=[dict(mark,label=rhythm.HOLDS[mark["kind"]]["label"])
                                for _,mark in rhythm.marks_for(section["voice"],s["rhythm"])]
-    if not 1<=len(sections)<=20: raise ValueError("请保留 1 至 20 段内容")
+    if not 1<=len(sections)<=80: raise ValueError("请保留 1 至 80 段内容")
     return dict(title=title,intro=short(data["intro"],600),sources=src,scenes=sections)
+
+def original_draft(req):
+    title=short(req["title"],150)
+    text=short(req.get("body"),12000)
+    sections=[]
+    for para in re.split(r"\n\s*\n",text.replace("\r","")):
+        if not para.strip():continue
+        remaining=para.strip()
+        while remaining:
+            end=len(remaining)
+            if end>1500:
+                from captions import boundaries
+                legal=[i for i in boundaries(remaining[:1600]) if 0<i<=1500]
+                if not legal:raise ValueError("请缩短文稿里过长的连续单词")
+                end=max((i for i in legal if i>=800 and remaining[i-1] in "。！？；，\n"),default=legal[-1])
+            part,remaining=remaining[:end],remaining[end:]
+            chunks=re.split(r"[，。？！：\n]",part.strip())
+            heading=next((x.strip()[:20] for x in chunks if len(x.strip())>=5),title[:20])
+            sections.append(dict(headline=heading,voice=part,body=part,layout="flow",sources=[],labels=[],asset_queries=[]))
+    return draft_data(dict(title=title,intro=sections[0]["headline"],scenes=sections))
 
 def segment_voice(text, median_seconds):
     if not median_seconds:
-        return re.findall(r"[^。！？]+[。！？]*|[。！？]+",text)
+        parts=[]
+        for clause in re.findall(r"[^，。！？；：]+[，。！？；：]*|[，。！？；：]+",text):
+            if parts and (len(parts[-1])+len(clause)<=38 or len(clause)<8 and len(parts[-1])<44):
+                parts[-1]+=clause
+            else:parts.append(clause)
+        if len(parts)>1 and len(parts[-1])<13:parts[-2:]=["".join(parts[-2:])]
+        # Bound unpunctuated inputs so one utterance cannot overrun the aligner.
+        if any(len(part)>88 for part in parts):
+            import jieba
+            chunks=[]
+            for part in parts:
+                current=""
+                for token in jieba.cut(part):
+                    if current and len(current)+len(token)>48:
+                        chunks.append(current);current=""
+                    current+=token
+                if current:chunks.append(current)
+            parts=chunks
+        return parts
     budget=max(10,min(50,round(5*median_seconds)))
     parts=[]
     for phrase in re.findall(r"[^，。！？；]+[，。！？；]*|[，。！？；]+",text):
@@ -152,6 +193,25 @@ def time_reading_holds(job,story):
         per,extra=divmod(budget,len(beats))
         for i,beat in enumerate(beats): beat["hold_after_seconds"]=(per+(i<extra))/FPS
 
+def reading_overruns(slide, beats, rules):
+    """Return precise redraw guidance without altering the approved duration."""
+    policy=rules["content_service"]["readability"]
+    stagger=rules["direction"]["motion"]["stagger"]
+    issues=[]
+    for n,(hint,beat) in enumerate(zip(slide["directions"],beats),1):
+        if hint["layout"]=="art":continue  # The SVG has its own per-label timing audit.
+        items=[] if hint["layout"]=="evidence" else hint["items"]
+        for i,text in enumerate([hint["title"],*items]):
+            if hint["layout"]=="chat":
+                delay=max(0,i-1)*beat["seconds"]*.55/max(1,len(items))
+            else:
+                delay=max(0,i-1)*min(stagger,beat["seconds"]*.24/max(1,len(items)))
+            fit=max(1,int((beat["seconds"]-delay-policy["sample_seconds"])*policy["characters_per_second"]))
+            if len(text)>fit:
+                issues.append(f"第 {n} 条「{text}」最多 {fit} 字，保留关键信息并缩短屏显文案")
+    return issues
+
+
 def plan_deck(job,story,revision=None):
     folder=SKILLS/"yijureel-deck"
     service=SKILLS/"yijureel-content-service"
@@ -170,6 +230,10 @@ def plan_deck(job,story,revision=None):
                        "beats":[{"start":round((r["start"]-parts[0]["start"])/FPS,3),
                                  "seconds":round(r["frames"]/FPS,3),"speech_seconds":len(r["levels"])/FPS,
                                  "voice":r["voice"]} for r in parts]})
+    if story.get("directed"):
+        sys.path.insert(0,str(SKILLS/"yijureel-director"))
+        import director
+        rules["direction"]=director.RULES
     request={"scenes":scenes,"rules":rules,"title":story["title"],"format":story.get("format","portrait")}
     if story.get("channel_style"):
         request["channel_style"]=story["channel_style"]
@@ -201,6 +265,8 @@ def plan_deck(job,story,revision=None):
                 spoken=" ".join(b["voice"] for b in scene["beats"])
                 hits=import_media.matching_images(imported.values(),spoken)
                 scenes[i]["entity_assets"]=[k for k,v in imported.items() if v.get("id") in hits]
+        if story.get("verbatim") and not story.get("reference_style") and not story.get("imported_images"):
+            return plan_script(job,story,scenes,rows,revision)
         brief_prompt=(service/"SKILL.md").read_text("utf8")+"\n"+(SKILLS/"yijureel-shot-assets/SKILL.md").read_text("utf8")
         prior=None
         for attempt in range(3):
@@ -238,6 +304,8 @@ def plan_deck(job,story,revision=None):
         save(job/"visual-brief.json",brief)
         shot_assets.prepare(job,brief,db,imported)
         prompt=(folder/"SKILL.md").read_text("utf8")+"\n按 card 指定的画法执行。每个 part_ids 编号须以 image href=\"asset:part/编号\" 在主体中使用。"
+        if story.get("directed"):
+            prompt+="\n"+(SKILLS/"yijureel-director/SKILL.md").read_text("utf8")
         get=shot_assets.reader(job,html_deck.asset_reader(db))
         completed=html_deck.read(job/"deck-plan.json")["slides"] if revision else [None]*len(scenes)
         def draw_batch(pending):
@@ -270,6 +338,18 @@ def plan_deck(job,story,revision=None):
                         slide["events"]=visual_brief.sound_events(page,rules["content_service"]["default_sound"])
                         html_deck.artwork(slide["svg"],get,rules)
                         if slide.get("theme","field") not in rules["themes"]:raise ValueError("配色必须来自配置")
+                        if story.get("directed"):
+                            director.validate_directions(slide,len(scenes[i]["beats"]),imported,scenes[i].get("entity_assets",[]))
+                            for hint,part in zip(slide["directions"],scenes[i]["beats"]):
+                                cursor=0
+                                for key in hint.get("anchors",[]):
+                                    index=part["voice"].lower().find(key.lower(),cursor)
+                                    if index<0:
+                                        raise ValueError(f"高亮触发词 {key} 必须与本句对应且按口播顺序，示例组请用空数组")
+                                    cursor=index+len(key)
+                            overruns=reading_overruns(slide,scenes[i]["beats"],rules)
+                            if overruns and attempt<2:
+                                raise ValueError("；".join(overruns))
                         completed[i]=slide
                     except (KeyError,TypeError,ValueError,SyntaxError) as exc:
                         corrections[f"第 {i+1} 镜"]=str(exc)
@@ -326,8 +406,96 @@ def plan_deck(job,story,revision=None):
             request["style_examples"]=examples
             remaining=[i for i in remaining if i not in pilot]
         draw_batch(remaining)
+        finalize_directions(job,story,completed,rows,revision)
         save(job/"deck-plan.json",{"slides":completed})
     finally:db.close()
+
+def plan_script(job,story,scenes,rows,revision):
+    """Direct a locked script without asking a model to rewrite its narration."""
+    import director,html_deck
+    prompt=(SKILLS/"yijureel-director/SKILL.md").read_text("utf8")+"""
+只返回 JSON 对象 {"cuts":[...]}。每条口播对应一个镜头，按输入顺序，直接给出 layout、title、items、room、pose、anchors，不要包装为 slides。此模式只用提供的内置构图，不用 art 或 evidence。口播列举两到四项时优先 desk 或 steps，用原句逐项填写 anchors，按讲解顺序排，不能把词从别的句子借过来。没有列举时 anchors 留空。开场和收尾可安排主持人。步骤、对照和案例优先提供与 items 含义匹配的 pictures 道具编号。连续镜头避免重复构图，长片至少四种环境。标题 12 字内，每项 10 字内。"""
+    old=html_deck.read(job/"deck-plan.json")["slides"] if revision else []
+    if revision:prompt+="只修改选定段落。"
+    chooser=director.RULES
+    config={k:chooser[k] for k in ("rooms","layout_items","poses","props")}
+    config["layouts"]=[k for k in chooser["layouts"] if k not in ("art","evidence")]
+    pending=[(i,b) for i,scene in enumerate(scenes) if not revision or i==revision[0] for b in scene["beats"]]
+    results=[]
+    for start in range(0,len(pending),12):
+        batch=pending[start:start+12]
+        request=dict(title=story["title"],rules=config,beats=[b for _,b in batch],style=story.get("channel_style",""),format=story["format"],previous_layouts=[v["layout"] for v in results[-4:]])
+        if revision:request.update(previous=old[revision[0]]["directions"],feedback=revision[1])
+        for attempt in range(3):
+            try:
+                cuts=ask(job,prompt,request)["cuts"]
+                director.validate_directions({"directions":cuts},len(batch),{})
+                for cut,(_,b) in zip(cuts,batch):
+                    if cut["layout"] not in config["layouts"]:raise ValueError("请选择内置构图")
+                    cursor=0
+                    for keyword in cut.get("anchors",[]):
+                        pos=b["voice"].lower().find(keyword.lower(),cursor)
+                        if pos<0:raise ValueError("卡片触发词需要按原句顺序逐字摘取 "+keyword)
+                        cursor=pos+len(keyword)
+                results.extend(cuts)
+                break
+            except (ValueError,KeyError,TypeError) as exc:
+                if attempt==2:raise
+                request["correction"]=str(exc)
+    slides=old or [None]*len(scenes)
+    for i,scene in enumerate(scenes):
+        if revision and i!=revision[0]:continue
+        hints=results[:len(scene["beats"])]
+        del results[:len(hints)]
+        events=[]
+        chapter=slides[i]["chapter"] if revision else f"{i+1:02}  /  "+hints[0]["title"][:9]
+        slides[i]=dict(title=hints[0]["title"][:20],chapter=chapter,stage="scene",theme="amber",icon="tabler/sparkles",
+            composition="presenter-left",svg='<svg viewBox="0 0 760 350"><rect width="760" height="350" rx="24" fill="#fff3da"/><text x="380" y="185" text-anchor="middle" font-size="40" fill="#183932">'+escape(hints[0]["title"][:16])+'</text></svg>',directions=hints,events=events)
+    save(job/"shot-assets.json",dict(scenes=[],assets={}))
+    finalize_directions(job,story,slides,rows,revision)
+    save(job/"deck-plan.json",dict(slides=slides))
+
+ENTRY_SOUNDS={"chat":"type","timeline":"click","quote":"type","folder":"paper","hero":"sweep",
+              "duo":"paper","result":"resolve","layers":"sweep","gallery":"paper","proof":"click",
+              "sequence":"click","slide":"paper","steps":"pop","compare":"sweep","desk":"paper",
+              "evidence":"click","subtitle":"type","meter":"click"}
+REVEAL_AT={"slide":.34,"proof":.5,"layers":.47,"folder":.45}
+
+def finalize_directions(job,story,slides,rows,revision=None):
+    """Drive on-screen cues and sounds from the same word positions as the captions."""
+    if not story.get("directed"):return
+    import edition
+    from edition import FPS
+    for index,(scene,slide) in enumerate(zip(story["scenes"],slides)):
+        if revision and index!=revision[0]:continue
+        parts=[r for r in rows if r["scene"]==index+1]
+        offset=0
+        events=slide.get("events",[])
+        for beat,part,hint in zip(scene["beats"],parts,slide["directions"]):
+            if story.get("studio_room") and not story.get("reference_style"):
+                hint["room"]=story["studio_room"]
+            items=hint["items"]
+            if not hint.get("anchors") and len(items)>1 and all(x in beat["voice"] for x in items):
+                where=[beat["voice"].find(x) for x in items]
+                if where==sorted(set(where)):hint["anchors"]=items
+            if story.get("verbatim") and not story.get("imported_images") and not story.get("reference_style") and not revision:
+                need=max(len(x) for x in [hint["title"],*items])/6+.6
+                frames=max(part["frames"],round(need*FPS))
+                beat["hold_after_seconds"]=(frames-len(part["levels"]))/FPS
+            else:frames=part["frames"]
+            times=edition.phrasing.cues(beat["voice"],items,hint,part.get("clock"),frames/FPS)
+            if story.get("verbatim") and not story.get("reference_style") and not story.get("imported_images"):
+                layout=hint["layout"]
+                if layout in ENTRY_SOUNDS:
+                    events.append(dict(start=offset+.09,sound=ENTRY_SOUNDS[layout]))
+                if not times and frames>3*FPS and layout in REVEAL_AT:
+                    events.append(dict(start=offset+frames/FPS*REVEAL_AT[layout],sound="pop"))
+            for t in times[1:]:
+                if t>.45 and frames/FPS-t>.28 and all(abs(e["start"]-offset-t)>.28 for e in events):
+                    events.append(dict(start=offset+t,sound="click"))
+            offset+=frames/FPS
+        slide["events"]=sorted(events,key=lambda e:e["start"])
+    save(job/"story.json",story)
 
 def produce(job,req,progress):
     d=draft_data(req["draft"])
@@ -356,6 +524,13 @@ def produce(job,req,progress):
                narration=dict(engine="qwen",speaker=voice,speed=1.25),materials=dict(mode="auto",seed=secrets.token_hex(10)))
     if req.get("channelStyle"):
         story["channel_style"]=short(req["channelStyle"],600)
+    story["directed"]=True
+    if req.get("verbatim"):
+        story["verbatim"]=True
+        story.pop("target_seconds",None)
+    if req.get("room"):
+        if req["room"] not in ROOMS:raise ValueError("场景不存在")
+        story["studio_room"]=req["room"]
     selection=req.get("libraryAssets",[])
     if not isinstance(selection,list) or len(selection)>16:raise ValueError("每次最多选用 16 件私有素材")
     inventory=import_media.inventory(DATA/"library")
@@ -405,7 +580,19 @@ def produce(job,req,progress):
         ("剪辑字幕与图文","render.py",["--from-originals",job/"originals"])]:
         progress(label);script(MAIN/"scripts"/file,job/"story.json",*args)
         if file=="voice.py":
-            time_reading_holds(job,story)
+            sys.path.insert(0,str(MAIN/"scripts"))
+            from voice import project_cache
+            checkpoint=Path(os.environ.get("YIJUREEL_WHISPER",project_cache()/"whisper-base-asr"))
+            if (checkpoint/"model.safetensors").exists():
+                progress("逐词对齐本机配音、字幕和卡片")
+                script(SKILLS/"yijureel-captions/align.py",job,checkpoint)
+            else:
+                progress("未找到本地对齐模型，按语音停顿估算")
+            if story.get("verbatim"):
+                for scene in story["scenes"]:
+                    for beat in scene["beats"]:beat["hold_after_seconds"]=.09
+                    scene["beats"][-1]["hold_after_seconds"]=.23
+            else:time_reading_holds(job,story)
             save(job/"story.json",story)
             progress("Codex 正把讲稿编成视觉分镜，并生成动态 HTML 图解")
             plan_deck(job,story)
@@ -435,44 +622,78 @@ def deliver(job,story,progress):
                             if item.get("notice") in {"piskel-LICENSE.txt","excalidraw-LICENSE.txt"}}):
             z.write(SKILLS/"yijureel-materials/licenses"/name,"licenses/"+name)
         z.write(MAIN/"assets/Noto-OFL.txt","licenses/Noto-OFL.txt")
-    return dict(json.loads((job/"audit.json").read_text("utf8")),deck=True)
+    result=json.loads((job/"audit.json").read_text("utf8"))
+    cuts=json.loads((job/"direction.json").read_text("utf8"))["cuts"] if (job/"direction.json").is_file() else []
+    return dict(result,deck=True,captions=(job/"captions.srt").is_file(),
+                aligned=bool(cuts) and all(c.get("clockSource")=="whisper" for c in cuts),
+                highlights=sum(len(c.get("cueTimes",[])) for c in cuts))
 
-def revise_shot(job,req,progress):
+def link_or_copy(src,dst):
+    try:os.link(src,dst)
+    except OSError:shutil.copyfile(src,dst)
+
+def copy_project(src,dst,reviewed=False):
+    for name in ("audio","shot-assets","materials","reference","presenter-poses"):
+        if (src/name).is_dir():shutil.copytree(src/name,dst/name)
+    files=["story.json","approved.json","word-clock.json","deck-plan.json","visual-brief.json","presenter.png","shot-assets.json","stage-assets.json"]
+    if reviewed:
+        files.extend(["direction.json","captions.srt","subtitle-readability.json","readability.json","deck.html"])
+        shutil.copytree(src/"originals",dst/"originals",copy_function=link_or_copy)
+    for name in files:
+        if (src/name).is_file():shutil.copyfile(src/name,dst/name)
+
+def render_pass(job,*args):
+    run([sys.executable,"-B","-X","utf8",str(MAIN/"scripts/render.py"),str(job/"story.json"),*map(str,args)],timeout=7200,cwd=ROOT)
+
+def preview_clip(job,req,progress):
     parent=DATA/valid_id(req["product"])
-    idx=req["scene"]
-    feedback=short(req["feedback"],600)
+    cached=job/"previous"
     with WORKS_LOCK:
-        if not (parent/"video.mp4").is_file() or not (parent/"audit.json").is_file():
-            raise ValueError("找不到已完成的作品")
-        story=json.loads((parent/"story.json").read_text("utf8"))
-        if type(idx)!=int or not 1<=idx<=len(story["scenes"]):
-            raise ValueError("镜号超出作品范围")
-        for name in ("audio","shot-assets","materials","reference","presenter-poses"):
-            if (parent/name).is_dir():shutil.copytree(parent/name,job/name)
-        for name in ("story.json","approved.json","deck-plan.json","visual-brief.json","presenter.png"):
-            if (parent/name).is_file():shutil.copyfile(parent/name,job/name)
-        # Keep the immutable source shots available if the old work is trashed during revision.
-        cached=job/"previous"
+        if not (parent/"audit.json").is_file() or not (parent/"video.mp4").is_file():raise ValueError("找不到原片")
+        copy_project(parent,job)
         cached.mkdir()
         shutil.copyfile(parent/"deck-plan.json",cached/"deck-plan.json")
-        def link_or_copy(src,dst):
-            try:os.link(src,dst)
-            except OSError:shutil.copyfile(src,dst)
         shutil.copytree(parent/"originals",cached/"originals",copy_function=link_or_copy)
-        old_report=json.loads((parent/"readability.json").read_text("utf8")) if (parent/"readability.json").exists() else {}
+        old=line_edit.read(parent/"readability.json") if (parent/"readability.json").exists() else {}
     try:
-        progress(f"复用已确认的配音和其他镜头，重绘第 {idx} 镜")
-        plan_deck(job,story,(idx-1,feedback))
-        cmd=[sys.executable,"-B",str(MAIN/"scripts/render.py"),str(job/"story.json")]
-        run([*cmd,"--make-originals",str(job/"originals"),"--reuse-originals",str(cached/"originals"),"--scene",str(idx)],timeout=7200)
-        report=json.loads((job/"readability.json").read_text("utf8"))
-        if report.get("checked_scene")==idx:
-            report["warnings"]=[r for r in old_report.get("warnings",[]) if r["scene"]!=idx]+report["warnings"]
-        save(job/"readability.json",report)
-        run([*cmd,"--from-originals",str(job/"originals")],timeout=7200)
-        return deliver(job,story,progress)
+        info=line_edit.prepare(job,parent,req,progress,ask,save,short,run)
+        idx=info["scene"]
+        options=["--beat",info["beat"]] if info["beat"] else []
+        progress("正在渲染选中片段")
+        render_pass(job,"--make-originals",job/"originals","--reuse-originals",cached/"originals","--scene",idx,"--sample",*options)
+        if info["captionsOnly"]:save(job/"readability.json",old)
+        else:
+            report=line_edit.read(job/"readability.json")
+            report["warnings"]=[r for r in old.get("warnings",[]) if r["scene"]!=idx]+report["warnings"]
+            save(job/"readability.json",report)
+        line_edit.sample_bounds(job,info,save)
+        progress("正在合成片段预览")
+        render_pass(job,"--from-originals",job/"originals","--sample")
+        return dict(scope=info["mode"],seconds=round(info["duration"],2),at=info["at"])
     finally:
         shutil.rmtree(cached)
+
+def apply_clip(job,req,progress):
+    src=DATA/valid_id(req["preview"])
+    parent=DATA/valid_id(req["product"])
+    info=line_edit.read(src/"selection.json")
+    if info["parent"]!=parent.name or not (src/"preview.mp4").is_file() or line_edit.read(src/"status.json")["state"]!="done":
+        raise ValueError("预览与原片不匹配，请重新生成片段")
+    progress("正在将确认的片段合入完整视频")
+    copy_project(src,job,True)
+    story=line_edit.read(job/"story.json")
+    # Reuse the exact rendered plates and narration that were previewed.
+    folder=job/"originals"
+    shots=line_edit.read(folder/"shots.json")["shots"]
+    manifest=folder/"clips.txt"
+    manifest.write_text("".join(f"file 'shot-{n:04}.mkv'\n" for n in range(1,len(shots)+1)),"ascii")
+    run(["ffmpeg","-v","error","-y","-f","concat","-safe","1","-i",manifest.name,
+         "-c:v","copy","-c:a","aac","-movflags","+faststart","original.mp4"],cwd=folder,timeout=7200)
+    render_pass(job,"--from-originals",folder)
+    result=deliver(job,story,progress)
+    save(job/"revision.json",info)
+    result["revision"]=info
+    return result
 
 def valid_id(v):
     if not isinstance(v,str) or not re.fullmatch("[a-f0-9]{32}",v):raise ValueError("无效项目")
@@ -485,6 +706,9 @@ def worker(job,kind,req):
             progress("Codex 正在查找近期热点与原始来源")
             ans=ask(job,(SKILLS/"yijureel-topics/SKILL.md").read_text("utf8")+"\n当前日期 "+datetime.now().strftime("%Y-%m-%d")+"。用户授权现在直接联网检索。返回对象 topics 数组，最多五个，每项 title,reason,url。reason 包含发生或采样日期、可核实热度、观众问题、作者可展示的证据和一个可拍的镜头。url 为原始来源；无可靠候选返回空数组。",req,True)
             result=[dict(title=short(x["title"],150),reason=short(x["reason"],700),url=short(x["url"],2000)) for x in ans["topics"][:5] if urlsplit(x["url"]).scheme in ("https","http")]
+        elif kind=="draft" and req.get("verbatim") and not req.get("previous"):
+            progress("保留原文，按段落整理口播稿")
+            result=original_draft(req)
         elif kind=="draft":
             progress("Codex 正在整理稿件、调整口播节奏并安排读图停顿")
             instructions=(SKILLS/"yijureel-story/SKILL.md").read_text("utf8")
@@ -492,7 +716,8 @@ def worker(job,kind,req):
             instructions+="\n起草和改稿都先处理口播节奏再返回。每个 scene 同时输出 rhythm 数组，after 逐字取本段 voice，kind 取配置键。"
             instructions+="\n输入 title 是用户标题，body 是可选的用户原文；旧输入 topic 可包含标题或脚本。正文为空时按标题起草，有正文时保留原意、事实归属和限定条件。收到 previous 和 feedback 时，以右栏当前编辑稿为底稿落实意见。"
             result=draft_data(ask(job,instructions+"\n本阶段只起草并返回 JSON。按用户选定秒数约每秒5个汉字，3至6段，使用 title,intro,sources:[{title,url}],scenes:[{headline,body,voice,sources:[从1开始的来源序号],layout,labels,asset_queries}]。asset_queries 为本段主体及动作选 2–5 个短英文素材检索词，例如 hinge、triangle、ruler。layout 选择 flow、compare 或 timeline；labels 提取2至3个能解释本段的短词，compare 固定两个。原创演示可用空来源。修改时保留无关段落。",req,True))
-        elif kind=="revise-shot":result=revise_shot(job,req,progress)
+        elif kind=="clip-preview":result=preview_clip(job,req,progress)
+        elif kind=="clip-apply":result=apply_clip(job,req,progress)
         else:result=produce(job,req,progress)
         save(job/"status.json",dict(state="done",message="已完成",result=result))
     except Exception as ex:save(job/"status.json",dict(state="error",message=str(ex)))
@@ -508,6 +733,12 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.local():return self.send_error(403)
         path=urlsplit(self.path).path
+        line_match=re.fullmatch(r"/job/([a-f0-9]{32})/lines",path)
+        if line_match:
+            try:return self.reply(line_edit.lines(DATA/line_match[1]))
+            except (ValueError,KeyError,OSError,IndexError):return self.reply([],422)
+        if path=="/health":
+            return self.reply(dict(online=True,version="clip-preview",codex=bool(shutil.which("codex"))))
         if path=="/library":
             return self.reply([{k:v[k] for k in ("id","kind","title","license")} for v in import_media.inventory(DATA/"library")])
         if path=="/shot-card-data":
@@ -518,16 +749,20 @@ class Handler(BaseHTTPRequestHandler):
             with WORKS_LOCK:
                 for f in sorted(DATA.glob("*/audit.json"),key=lambda x:x.stat().st_mtime,reverse=True):
                     if not (f.parent/"video.mp4").exists():continue
-                    works.append(dict(id=f.parent.name,title=json.loads((f.parent/"story.json").read_text("utf8"))["title"],deck=(f.parent/"deck.html").is_file()))
+                    works.append(dict(id=f.parent.name,title=json.loads((f.parent/"story.json").read_text("utf8"))["title"],deck=(f.parent/"deck.html").is_file(),
+                         captions=(f.parent/"captions.srt").is_file(),cover=(f.parent/"cards/001.png").is_file(),
+                         seconds=json.loads(f.read_text("utf8")).get("measured_seconds"),date=datetime.fromtimestamp(f.stat().st_mtime).strftime("%m/%d")))
                     if len(works)==6:break
             return self.reply(works)
         fixed={"/":WEB/"index.html","/app.js":WEB/"app.js","/style.css":WEB/"style.css","/host.png":MAIN/"assets/host.png","/character":ROOT/"CHARACTER-LICENSE.md"}
         f=fixed.get(path)
+        if path.startswith("/art/") and path[5:] in (*ROOMS,"wave","pen","laptop","read","check","think","heart"):
+            f=SKILLS/"yijureel-director/art"/(path[5:]+".webp")
         if path=="/shot-cards":f=WEB/"shot-cards.html"
         presenter=re.fullmatch(r"/presenters/([a-f0-9]{32})\.png",path)
         if presenter:f=DATA/"presenters"/(presenter[1]+".png")
         if path.startswith("/voice/") and path[7:] in VOICES:f=MAIN/"assets/voices"/(path[7:]+".mp3")
-        m=re.fullmatch(r"/job/([a-f0-9]{32})/(status|pilot\.html|deck\.html|video\.mp4|article\.html|article\.zip|originals/original\.mp4|audit\.json|cards/\d{3}\.png)",path)
+        m=re.fullmatch(r"/job/([a-f0-9]{32})/(status|preview\.mp4|captions\.srt|pilot\.html|deck\.html|video\.mp4|article\.html|article\.zip|originals/original\.mp4|audit\.json|cards/\d{3}\.png)",path)
         if m:
             job=DATA/m[1]
             if m[2]=="status":
@@ -540,15 +775,34 @@ class Handler(BaseHTTPRequestHandler):
             f=job/m[2]
         if not f or not f.is_file():return self.send_error(404)
         try:
-            download=m and m[2]=="video.mp4" and urlsplit(self.path).query=="download=1"
+            download=m and m[2] in ("video.mp4","captions.srt") and urlsplit(self.path).query=="download=1"
             if download:title=json.loads((f.parent/"story.json").read_text("utf8"))["title"]
             stream=f.open("rb")
         except FileNotFoundError:return self.send_error(404)
         with stream:
-            self.send_response(200);self.send_header("Content-Type",mimetypes.guess_type(f.name)[0] or "application/octet-stream")
-            if download:self.send_header("Content-Disposition","attachment; filename=\"YijuReel.mp4\"; filename*=UTF-8''"+quote(title+".mp4",safe=""))
-            self.send_header("Content-Length",str(os.fstat(stream.fileno()).st_size));self.end_headers()
-            shutil.copyfileobj(stream,self.wfile)
+            total=os.fstat(stream.fileno()).st_size
+            start,end=0,total-1
+            partial=re.fullmatch(r"bytes=(\d*)-(\d*)",self.headers.get("Range","")) if f.suffix in (".mp4",".mp3") else None
+            if partial:
+                if partial[1]:
+                    start=int(partial[1])
+                    end=min(end,int(partial[2])) if partial[2] else end
+                elif partial[2]:start=max(0,total-int(partial[2]))
+                if start>end:return self.send_error(416)
+            self.send_response(206 if partial else 200)
+            if partial:self.send_header("Content-Range",f"bytes {start}-{end}/{total}")
+            if f.suffix in (".mp4",".mp3"):self.send_header("Accept-Ranges","bytes")
+            self.send_header("Content-Type",mimetypes.guess_type(f.name)[0] or "application/octet-stream")
+            if download:self.send_header("Content-Disposition","attachment; filename=\"YijuReel"+f.suffix+"\"; filename*=UTF-8''"+quote(title+f.suffix,safe=""))
+            self.send_header("Content-Length",str(end-start+1));self.end_headers()
+            stream.seek(start)
+            left=end-start+1
+            try:
+                while left>0:
+                    chunk=stream.read(min(1048576,left))
+                    if not chunk:break
+                    self.wfile.write(chunk);left-=len(chunk)
+            except (ConnectionResetError,BrokenPipeError,ConnectionAbortedError):pass
     def do_DELETE(self):
         if not self.local() or self.headers.get("Origin")!="http://"+self.headers["Host"]:
             return self.reply({"error":"请从本机工作台操作"},403)
@@ -592,7 +846,7 @@ class Handler(BaseHTTPRequestHandler):
                         if not chunk:raise ValueError("上传中断")
                         f.write(chunk);left-=len(chunk)
                 return self.reply(dict(id=key))
-            if self.path not in ["/topics","/draft","/render","/revise-shot"] or not 0<n<150000:return self.send_error(400)
+            if self.path not in ["/topics","/draft","/render","/clip-preview","/clip-apply"] or not 0<n<300000:return self.send_error(400)
             req=json.loads(self.rfile.read(n))
             if not SLOTS.acquire(False):return self.reply(dict(error="本机正在处理另一个任务，请稍后重试"),409)
             job=DATA/uuid.uuid4().hex;job.mkdir()

@@ -220,7 +220,7 @@ def diagram(img, shot, progress, envelope, accent=GREEN):
     d.line((left,yy,left+int((w-2*left)*progress),yy),fill=accent,width=4)
 
 
-def caption(draw, words, size):
+def caption(draw, words, size, keywords=None, emphasis=None):
     w,h = size
     face=font(31 if h>w else 24,True)
     rows=wrap(words,face,w-112)
@@ -230,32 +230,63 @@ def caption(draw, words, size):
     y=h-(70 if h>w else 37)-(len(rows)-1)*gap
     for i,line in enumerate(rows):
         yy=y+i*gap
+        if keywords is not None:
+            terms=[k for k in keywords if len(k)>1 and k in line]
+            terms.extend(re.findall(r"[A-Za-z0-9]+(?:[. -][A-Za-z0-9]+)*|[一二三四五六七八九十两]+(?:步|小时|分钟|件事)|参考图|口播稿|配音|审核|验收|大纲|工作流|上下文|提示词|分镜|标题|字幕|迭代|校对|素材|排版|交付|测试|标准|规则|动效|透明底|生图包",line))
+            term=max(terms,key=len,default="") if emphasis is None else next((x for x in emphasis if x and x in line),"")
+            x=(w-face.getlength(line))/2
+            segments=line.partition(term) if term else (line,"","")
+            for part,color in zip(segments,("white","#ffda78","white")):
+                draw.text((x,yy+face.size-6),part,font=face,anchor="ls",fill=color,stroke_width=2,stroke_fill="#261d18")
+                x+=face.getlength(part)
+            continue
         half=face.getlength(line)/2+10
         draw.rounded_rectangle((w/2-half,yy-6,w/2+half,yy+face.size+5),5,fill="#15201C")
         draw.text((w/2,yy),line,anchor="mt",fill="white",font=face)
 
 
-def subtitle_pages(words, limit, levels):
-    """Approximate phrase boundaries by spoken length, snapping toward pauses."""
-    pages = []
-    for clause in re.findall(r"[^，。！？；、：,.!?;:]+[，。！？；、：,.!?;:]*|[，。！？；、：,.!?;:]+", words):
-        remaining = clause
-        while remaining:
-            if pages and len(pages[-1]) + len(remaining) <= limit:
-                pages[-1] += remaining
-                break
-            pages.append(remaining[:limit])
-            remaining = remaining[limit:]
-    if not pages:
-        raise ValueError("Empty narration")
-    weights = np.cumsum([len(page) for page in pages])
-    cuts = [0]
-    for weight in weights[:-1]:
-        target = round(len(levels)*weight/weights[-1])
-        lo, hi = max(cuts[-1]+1,target-4), min(len(levels),target+5)
-        cuts.append(lo+int(np.argmin(levels[lo:hi])) if lo<hi else max(cuts[-1],target))
-    return pages, cuts
+import sys,json
+sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"yijureel-captions"))
+import captions as phrasing
 
+def subtitle_pages(words,limit,levels,clock=None,breaks=None):
+    return phrasing.pages(words,limit,levels,clock,FPS,breaks)
+
+def display_pages(beat,limit,levels,clock):
+    """Keep subtitle corrections separate from the spoken text and its clock."""
+    edits=beat.get("subtitle_edits",[])
+    voice=beat["voice"]
+    if not edits:
+        return subtitle_pages(voice,limit,levels,clock,beat.get("subtitle_breaks"))
+    blocks=[]
+    pos=0
+    for entry in sorted(edits,key=lambda e:e["lo"]):
+        a,b=entry["lo"],entry["hi"]
+        if not pos<=a<b<=len(voice):raise ValueError("字幕选区重叠，请重新选句")
+        if a>pos:blocks.append((pos,a,voice[pos:a]))
+        blocks.append((a,b,entry["text"]))
+        pos=b
+    if pos<len(voice):blocks.append((pos,len(voice),voice[pos:]))
+    pages,starts=[],[]
+    def frame(k):
+        if k==0:return 0
+        if k==len(voice):return len(levels)
+        return round(clock[k]*FPS) if clock else round(k*len(levels)/len(voice))
+    for a,b,text in blocks:
+        first,last=frame(a),frame(b)
+        if first>=last:raise ValueError("这句的字幕时间不足，请合并相邻短句")
+        times=None
+        if clock and text==voice[a:b]:
+            times=[t-clock[a] for t in clock[a:b+1]]
+        lines,offsets=subtitle_pages(text,limit,levels[first:last],times)
+        pages.extend(lines)
+        starts.extend(first+offset for offset in offsets)
+    return pages,starts
+
+
+def clocks(folder):
+    path=folder/"word-clock.json"
+    return json.loads(path.read_text('utf8')) if path.exists() else {}
 
 def speech_frames(audio, trim):
     raw=subprocess.check_output(["ffmpeg","-v","error","-i",str(audio),"-ac","1","-ar",str(RATE),"-f","s16le","-"])
@@ -390,21 +421,31 @@ def finish_original(source, shot, number, tmp, size, caption_chars):
     """Composite caption pages over the actual clean picture and mix its clean PCM."""
     speech, levels = speech_frames(source, trim=False)
     spoken_frames = len(levels) - round(shot.get("hold_after_seconds",0)*FPS)
-    pages, cuts = subtitle_pages(shot["voice"], caption_chars, levels[:spoken_frames])
+    pages, cuts = display_pages(shot,caption_chars,levels[:spoken_frames],shot.get("clock"))
     if spoken_frames < len(levels):
         pages.append("")
         cuts.append(spoken_frames)
     cuts.append(len(levels))
     entries = []
-    for i, words in enumerate(pages):
-        frames = cuts[i+1] - cuts[i]
-        if frames <= 0:
-            continue
-        layer = Image.new("RGBA", size)
-        caption(ImageDraw.Draw(layer), words, size)
-        filename = f"caption-{i}.png"
-        layer.save(tmp / filename)
-        entries.extend([f"file '{filename}'", "option framerate 30", f"duration {frames/FPS:.9f}"])
+    cue=shot.get("caption_cue",{})
+    ticks=[math.ceil(t*FPS-1e-6) for t in cue.get("cueTimes",[])]
+    edges=sorted(set(cuts+[tick for tick in ticks if 0<tick<spoken_frames]))
+    for i,(first,last) in enumerate(zip(edges,edges[1:])):
+        page=int(np.searchsorted(cuts,first,side="right"))-1
+        words=pages[page]
+        active=int(np.searchsorted(ticks,first,side="right"))-1
+        emphasis=None
+        if ticks:
+            emphasis=[]
+            if active>=0:
+                label=cue["items"][active]["text"]
+                anchor=(cue.get("anchors") or [item["text"] for item in cue["items"]])[active]
+                emphasis=[label,anchor]
+        layer=Image.new("RGBA",size)
+        caption(ImageDraw.Draw(layer),words,size,shot.get("keywords"),emphasis)
+        filename=f"caption-{i}.png"
+        layer.save(tmp/filename)
+        entries.extend([f"file '{filename}'","option framerate 30",f"duration {(last-first)/FPS:.9f}"])
     entries.extend([f"file '{filename}'", "option framerate 30"])
     (tmp/"captions.txt").write_text("\n".join(entries), encoding="ascii")
     write_mix(speech, tmp/"mix.wav", shot["kind"] != "host" and shot.get("cue", True),shot.get("cue_asset"),shot.get("sound_events",[]))

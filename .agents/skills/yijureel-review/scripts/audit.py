@@ -79,6 +79,27 @@ def audit(path, approved_file, originals):
     if subtitles.exists():
         for row in read(subtitles):
             warnings.append(f"第 {row['scene']} 镜「{row['text']}」{row['reason']}（{row['seconds']} 秒）")
+    if story.get("directed"):
+        direction=root/"direction.json"
+        if not direction.exists():
+            errors.append("缺少导演时间轴")
+        else:
+            report=read(direction)
+            warnings.extend(report["alerts"])
+            # Sample the actual picture above the subtitle band, independent of the planned cuts.
+            import numpy as np
+            samples=subprocess.check_output(["ffmpeg","-v","error","-i",str(media),"-vf",
+                "fps=2,crop=iw:trunc(ih*0.82/2)*2:0:0,scale=96:48,format=gray","-f","rawvideo","-"])
+            frames=np.frombuffer(samples,dtype=np.uint8).reshape(-1,48,96).astype(float)
+            still=0
+            for n,frame_data in enumerate(frames):
+                if frame_data.std()<3:
+                    warnings.append(f"{n/2:.1f} 秒画面接近纯色")
+                still=still+1 if n and np.abs(frame_data-frames[n-1]).mean()<.65 else 0
+                if still==round(report.get("max_static_seconds",8.5)*2):
+                    warnings.append(f"{n/2:.1f} 秒前画面长时间静止")
+            if len(report["cuts"])!=sum(len(s["beats"]) for s in story["scenes"]):
+                errors.append("分镜与口播段数不符")
     loudness=None
     if "audio" in streams:
         levels = subprocess.run(["ffmpeg","-hide_banner","-nostats","-i",media,"-vn","-af",
@@ -117,7 +138,21 @@ def audit(path, approved_file, originals):
         frame = end
     if abs(seconds-frame/fps) > .12:
         errors.append("逐镜时间线与成片总时长不一致")
-    return {"technical_status":"fail" if errors else "warning" if warnings else "pass",
+    speech_stats={}
+    if story.get("directed") and timeline and "audio" in streams:
+        import numpy as np
+        raw=subprocess.check_output(["ffmpeg","-v","error","-i",str(media),"-vn","-ar","24000","-ac","1","-f","s16le","-"])
+        segments=[]
+        for row in timeline:
+            audio=raw[round(row["start"]*24000)*2:round(row["end"]*24000)*2]
+            log=subprocess.run(["ffmpeg","-hide_banner","-nostats","-f","s16le","-ar","24000","-ac","1","-i","pipe:0",
+                "-af","ebur128=framelog=verbose","-f","null","-"],input=audio,capture_output=True,check=True).stderr
+            segments.append(float(re.findall(rb"I:\s*([-\d.]+) LUFS",log)[-1]))
+        jumps=abs(np.diff(segments))
+        speech_stats=dict(segment_lufs=segments,max_jump=round(float(max(jumps,default=0)),2),jumps_over_3=int(sum(jumps>3)))
+        for idx in np.flatnonzero(jumps>3):
+            warnings.append(f"{timeline[idx+1]['start']} 秒处相邻镜头响度差 {jumps[idx]:.1f} LU")
+    return {"voice_check":speech_stats,"technical_status":"fail" if errors else "warning" if warnings else "pass",
             "target_seconds":target,"measured_seconds":seconds,"peak_dbfs":peak,"integrated_lufs":loudness,
             "errors":errors,"warnings":warnings,"timeline":timeline,
             "editorial_review":"需实看片听音并核对证据、开头承诺和字幕可读性"}

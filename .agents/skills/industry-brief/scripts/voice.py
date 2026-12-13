@@ -34,30 +34,23 @@ def local_qwen():
             attn_implementation="sdpa", local_files_only=True)
 
 
-def qwen_writer(settings):
-    import numpy as np
-    import torch
-    model = local_qwen()
-    speaker = settings.get("speaker","Serena")
-    # Synthetic character presets reuse adult speakers; keep final tempo independent of pitch.
-    speaker, pitch = {"Kid-Sun": ("Dylan", 1.23), "Kid-Moon": ("Vivian", 1.14)}.get(speaker, (speaker, 1.0))
-    speed = float(settings.get("speed",1.25))
-    if not 0.5 <= speed <= 2:
-        raise ValueError("Qwen tempo must be between 0.5 and 2.")
+sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"yijureel-voice"))
+import speech
 
-    def write(temp, words):
-        with torch.inference_mode():
-            waves, rate = model.generate_custom_voice(text=words, language="Chinese", speaker=speaker,
-                    max_new_tokens=max(120, len(words)*10))
-        pcm = np.asarray(waves[0], dtype="<f4").reshape(-1)
-        if not pcm.size or not np.isfinite(pcm).all() or np.max(np.abs(pcm)) < .001:
-            raise ValueError("Qwen produced empty or silent audio")
-        audio_filter = f"atempo={speed}"
-        if pitch != 1:
-            audio_filter = f"asetrate={round(rate*pitch)},aresample={rate},atempo={speed/pitch:.6f}"
-        subprocess.run(["ffmpeg","-v","error","-y","-f","f32le","-ar",str(rate),"-ac","1",
-                        "-i","pipe:0","-af",audio_filter,"-c:a","pcm_s16le",str(temp)],
-                       input=pcm.tobytes(),check=True)
+def qwen_writer(settings):
+    model=local_qwen()
+    def write(temp,words):
+        raw=temp.with_suffix(".raw.wav")
+        for retry in range(2):
+            speech.write_audio(raw,*next(speech.batch(model,[words],settings,retry)))
+            import wave
+            with wave.open(str(raw)) as f:
+                seconds=f.getnframes()/f.getframerate()
+            if seconds>=.4 and seconds<max(4,len(words)*.46) and seconds>len(words)/18:break
+        else:raise ValueError("口播时长异常，请复核读法 "+words[:20])
+        result=speech.level(raw,temp)
+        raw.unlink()
+        return result
     return write
 
 
@@ -73,17 +66,20 @@ def synthesize(path):
     index=folder/"takes.json"
     takes=json.loads(index.read_text("utf8")) if index.exists() else {}
     active={}
+    report=folder/"levels.json"
+    levels=json.loads(report.read_text("utf8")) if report.exists() else {}
     for i, scene in enumerate(story["scenes"], 1):
         segments = [(f"{i:03}-{j:02}", b["voice"]) for j,b in enumerate(scene.get("beats", []),1)]
         for name, words in segments or [(f"{i:03}", scene["voice"])]:
             target = folder / f"{name}.wav"
-            key=hashlib.sha256(json.dumps([settings,words],sort_keys=True,ensure_ascii=False).encode()).hexdigest()
+            key=hashlib.sha256(json.dumps([speech.CONFIG,settings,words],sort_keys=True,ensure_ascii=False).encode()).hexdigest()
             active[name]=key
             if target.exists() and takes.get(name)==key:
                 continue
             if write is None:write=qwen_writer(settings)
             temp = target.with_suffix(".part.wav")
-            write(temp, words)
+            levels[name]=write(temp, words)
+            report.write_text(json.dumps(levels),"utf8")
             temp.replace(target)
             takes[name]=key
             pending=index.with_suffix(".tmp")

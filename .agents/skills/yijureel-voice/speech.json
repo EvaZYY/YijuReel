@@ -1,0 +1,15 @@
+{
+  "temperature": 0.55,
+  "sub_temperature": 0.55,
+  "target_lufs": -23,
+  "pronunciation": {
+    "SKILL.md": "Skill 点 M D",
+    "skill-creator": "Skill Creator",
+    "Opus 5.5": "Opus 五点五",
+    "AI": "A I",
+    "PPT": "P P T",
+    "BGM": "B G M",
+    "Codex": "Codex",
+    "GitHub": "Git Hub"
+  }
+}

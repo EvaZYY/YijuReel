@@ -96,7 +96,7 @@ function present(slide,seconds){
 window.drawFrame=function(time){t=time;let idx=0;while(idx+1<d.slides.length&&d.slides[idx+1].start<=t)idx++;const s=d.slides[idx];
 if(active!==idx){setStage(s);stage.classList.remove('presenter-right','presenter-left','wide','field','blueprint','amber','lilac');stage.classList.add(s.theme,s.composition);Object.entries(s.colors).forEach(([k,v])=>stage.style.setProperty('--'+k,v));q('.board').innerHTML=s.svg;q('.board svg').pauseAnimations();q('.title').textContent=s.title;q('#page').textContent=String(idx+1).padStart(2,'0')+' / '+String(d.slides.length).padStart(2,'0');q('.symbol').src=s.icon;active=idx}
 const local=Math.max(0,t-s.start);
-q('.board svg').setCurrentTime(local);present(s,local);
+q('.board svg').setCurrentTime(local);if(!s.cuts)present(s,local);
 const entry=Math.min(1,local/.48), ease=(1-entry)**3;
 board.style.transform='perspective(1200px) translateY('+(10*ease)+'px) rotateX('+(3*ease)+'deg) scale('+(1-.018*ease)+')';
 scenery.style.transform='scale('+(1+.018*Math.min(local/12,1))+') translateX('+Math.sin(local*.19)*.3+'%)';

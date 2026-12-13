@@ -1,0 +1,183 @@
+{
+  "rooms": [
+    "attic",
+    "garden",
+    "craft",
+    "sunset",
+    "night",
+    "hall"
+  ],
+  "poses": {
+    "stress": "爆炸|失忆|头疼|费劲|累|麻烦|出错|改来改去",
+    "listen": "听|配音|语音|声音|音色|BGM",
+    "inspect": "核对|检查|对照|审核|搜索|看看|查看",
+    "laptop": "Codex|软件|上传|文件|平台|网站",
+    "check": "通过|合格|确认|验收|完成",
+    "wave": "大家|下次|分享|同学",
+    "heart": "喜欢|点赞|满意",
+    "pen": "写|口播|文稿|提示词|整理",
+    "read": "文档|资料|模板|参考|大纲",
+    "think": "问题|想|什么|为什么|选择",
+    "result": "成功|交付|结果|省",
+    "point": "先|步骤|方法|规则"
+  },
+  "layouts": [
+    "hero",
+    "compare",
+    "steps",
+    "split",
+    "desk",
+    "focus",
+    "stack",
+    "quote",
+    "gallery",
+    "meter",
+    "sequence",
+    "duo",
+    "result",
+    "evidence",
+    "art",
+    "layers",
+    "waveform",
+    "folder",
+    "proof",
+    "slide",
+    "subtitle",
+    "chat",
+    "timeline"
+  ],
+  "icons": {
+    "presentation": "演示|PPT|提案|课件",
+    "clock": "小时|分钟|时长|时间",
+    "microphone": "音色|语音|配音|声音",
+    "photo": "图|照片|场景",
+    "movie": "视频|剪辑|成片",
+    "user": "人物|客户|观众",
+    "clipboard-check": "标准|验收|核对|检查|通过",
+    "folder": "库|文件夹|资料",
+    "palette": "设计|颜色|排版|配色|风格",
+    "file-text": "稿|大纲|文字|文案|报告",
+    "message-circle": "问|回复|对话|意见",
+    "send": "发布|交付|导出",
+    "code": "代码|Skill|程序",
+    "eye": "审|看|观察",
+    "chart-bar": "数据|市场|分析",
+    "search": "找|搜|查询",
+    "pencil": "写|修改|编辑",
+    "layers-intersect": "合成|叠|分层",
+    "settings": "配置|规则|规范",
+    "book": "教程|学习|知识"
+  },
+  "motion": {
+    "enter": 0.44,
+    "stagger": 0.19,
+    "rest": 0.9,
+    "max_static_seconds": 8.5,
+    "reaction_at": 0.72,
+    "minimum_reaction_seconds": 3.6
+  },
+  "quality": {
+    "minimum_layouts": 6,
+    "minimum_rooms": 4,
+    "minimum_poses": 8,
+    "max_same_layout": 2,
+    "max_label_chars": 18,
+    "min_cut_seconds": 1.15,
+    "max_title_chars": 24,
+    "max_items": 4
+  },
+  "props": {
+    "typewriter": "输入|敲|重写|对话",
+    "binder": "打包|库|保存|收纳|存好|文件夹",
+    "watch": "时间|分钟|小时",
+    "easel": "画面|设计|PPT|提案",
+    "mic": "配音|声音|音色|语音",
+    "film": "视频|成片|镜头|发布",
+    "photos": "照片|图|参考|案例",
+    "quill": "稿|写|内容|文案",
+    "timer": "上下文|消耗|token",
+    "tools": "工具|配置|安装|流程",
+    "bulb": "问题|想法|选题|思路",
+    "magnify": "测试|检查|验收|校对|审核"
+  },
+  "reactions": {
+    "stress": "think",
+    "think": "pen",
+    "wave": "heart",
+    "pen": "read",
+    "read": "check",
+    "laptop": "think",
+    "listen": "check",
+    "inspect": "check",
+    "heart": "wave",
+    "check": "heart",
+    "explain": "read",
+    "point": "pen",
+    "result": "heart"
+  },
+  "layout_items": {
+    "compare": [
+      2,
+      2
+    ],
+    "proof": [
+      2,
+      2
+    ],
+    "steps": [
+      2,
+      4
+    ],
+    "gallery": [
+      2,
+      4
+    ],
+    "sequence": [
+      2,
+      4
+    ],
+    "slide": [
+      2,
+      4
+    ],
+    "folder": [
+      2,
+      4
+    ],
+    "layers": [
+      1,
+      3
+    ],
+    "timeline": [
+      3,
+      3
+    ],
+    "chat": [
+      2,
+      3
+    ]
+  },
+  "layout_props": {
+    "gallery": [
+      "easel",
+      "binder",
+      "photos",
+      "quill"
+    ],
+    "compare": [
+      "watch",
+      "timer"
+    ],
+    "steps": [
+      "quill",
+      "binder",
+      "tools",
+      "film"
+    ],
+    "timeline": [
+      "attic",
+      "garden",
+      "sunset"
+    ]
+  }
+}

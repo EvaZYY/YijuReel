@@ -16,6 +16,8 @@ HERE=Path(__file__).resolve().parent
 SKILLS=HERE.parent
 sys.path.insert(0,str(SKILLS/"yijureel-shot-assets"))
 import shot_assets
+sys.path.insert(0,str(SKILLS/"yijureel-director"))
+import director
 TAGS=set("svg g rect circle ellipse line polygon polyline path text image animate animateTransform".split())
 ATTRS=set("viewBox x y width height cx cy r rx ry x1 y1 x2 y2 points d fill stroke stroke-width stroke-linecap stroke-linejoin stroke-dasharray stroke-dashoffset opacity fill-opacity stroke-opacity font-size font-weight text-anchor dominant-baseline transform attributeName type from to by values keyTimes begin dur repeatCount href".split())
 ANIMATED=set("x y x1 y1 x2 y2 width height cx cy r rx ry points d opacity fill fill-opacity stroke stroke-opacity stroke-width stroke-dashoffset transform".split())
@@ -27,6 +29,7 @@ def uri(data,mime):
     return "data:"+mime+";base64,"+base64.b64encode(data).decode()
 
 def timing(story,out):
+    timestamps=edition.clocks(out)
     clock=0
     rows=[]
     for i,scene in enumerate(story["scenes"],1):
@@ -34,7 +37,7 @@ def timing(story,out):
             speech,levels=edition.speech_frames(out/"audio"/f"{i:03}-{j:02}.wav",True)
             hold=round(edition.FPS*b.get("hold_after_seconds",0))
             frames=len(levels)+hold
-            rows.append(dict(scene=i,beat=j,start=clock,frames=frames,speech=speech,levels=levels,voice=b["voice"]))
+            rows.append(dict(clock=edition.phrasing.clock_for(out,i,j,b["voice"],timestamps),breaks=b.get("subtitle_breaks"),scene=i,beat=j,start=clock,frames=frames,speech=speech,levels=levels,voice=b["voice"]))
             clock+=frames
     return rows
 
@@ -70,7 +73,20 @@ def artwork(raw,get,rules):
     svg.set("xmlns","http://www.w3.org/2000/svg")
     return ET.tostring(svg,encoding="unicode",short_empty_elements=False)
 
-def compile_deck(story,out,size,tmp,plates=None,scene_number=None):
+def write_srt(path,slides):
+    def stamp(t):
+        seconds,ms=divmod(round(t*1000),1000)
+        minutes,seconds=divmod(seconds,60)
+        hours,minutes=divmod(minutes,60)
+        return f"{hours:02}:{minutes:02}:{seconds:02},{ms:03}"
+    entries=[]
+    for slide in slides:
+        for c in slide["captions"]:
+            entries.append(f"{len(entries)+1}\n{stamp(c['start'])} --> {stamp(c['end'])}\n{c['text'].strip()}\n")
+    path.write_text("\n".join(entries),encoding="utf-8-sig")
+
+
+def compile_deck(story,out,size,tmp,plates=None,scene_number=None,beat_number=None,skip_capture=False):
     rules=read(HERE/"rules.json")
     plan=read(out/"deck-plan.json")["slides"]
     parts_plan=out/"shot-assets.json"
@@ -92,13 +108,15 @@ def compile_deck(story,out,size,tmp,plates=None,scene_number=None):
         accent=read(out/story["reference_style"])["style"].get("accent","")
         if re.fullmatch("#[a-fA-F0-9]{6}",accent):palette["accent"]=accent
     nframes=sum(r["frames"] for r in rows)
-    deck=dict(title=story["title"],w=size[0],h=size[1],duration=nframes/fps,palette=palette,
+    deck=dict(customHost=bool(story.get("custom_presenter")),title=story["title"],w=size[0],h=size[1],duration=nframes/fps,palette=palette,
               safe=rules["subtitle_safe_fraction"]*100,slides=[],backdrops={},chapters=[],audio=uri(mp3,"audio/mpeg"),
               hostName="自定义主持人" if story.get("custom_presenter") else "星眸书伴",
               host=uri((out/"presenter.png" if story.get("custom_presenter") else SKILLS/"industry-brief/assets/host.png").read_bytes(),"image/png") if rules["host"] else "")
     options=story.get("materials",{})
     tutorial=any(term in story["title"] for term in rules["atelier_keywords"])
     studio=options.get("set","atelier" if tutorial else "catalog")=="atelier" and options.get("mode","auto")=="auto" and not options.get("background") and not story.get("reference_style")
+    if story.get("directed"):
+        studio=False
     if studio:
         deck["backdrops"]["atelier"]=uri((HERE/"atelier.webp").read_bytes(),"image/webp")
     deck["poses"]={}
@@ -124,7 +142,7 @@ def compile_deck(story,out,size,tmp,plates=None,scene_number=None):
             parts=[r for r in rows if r["scene"]==i]
             captions=[]
             for r in parts:
-                pages,cuts=edition.subtitle_pages(r["voice"],story.get("style",{}).get("caption_chars",18),r["levels"])
+                pages,cuts=edition.display_pages(story["scenes"][i-1]["beats"][r["beat"]-1],story.get("style",{}).get("caption_chars",18),r["levels"],r["clock"])
                 for text,a,b in zip(pages,cuts,cuts[1:]+[len(r["levels"])]):
                     captions.append(dict(text=text,start=(r["start"]+a)/fps,end=(r["start"]+b)/fps))
                     needed=len(re.sub(r"[\W_]","",text))/rules["content_service"]["readability"]["caption_characters_per_second"]
@@ -153,23 +171,36 @@ def compile_deck(story,out,size,tmp,plates=None,scene_number=None):
             deck["slides"].append(dict(theme=theme,composition=composition,colors=colors,title=s["title"],icon=get(s["icon"]),svg=artwork(s["svg"],get,rules),start=parts[0]["start"]/fps,captions=captions,chapter=chapter_index,backdrop=backdrop,stage=stage))
             deck["slides"][-1]["card"]=s.get("card",scene_cards.get(i,""))
             deck["slides"][-1]["gestures"]=[dict(start=c["start"],pose="result" if c.get("sound")=="resolve" or j==len(cue_pages[i])-1 else "point") for j,c in enumerate(cue_pages.get(i,[]))]
+            if story.get("directed"):
+                director.compile_scene(deck,story,s,parts,fps,get)
         selected=set([rules["texture"],*(s["icon"] for s in plan)])
+        if story.get("directed"):
+            report=director.review(deck)
+            shot_assets.write_json(out/"direction.json",report)
+            selected.update("tabler/"+tile["icon"] for cut in report["cuts"] for tile in cut["items"])
         if plates:
             for plate in read(plates[0]/"selection.json")["plates"]:
                 selected.update(v for v in plate.values() if v)
         resources=[dict(title="午后版画工作室",source="本项目生成的独立工作室背景",license="项目随包美术")] if studio else []
+        if story.get("directed"):
+            resources.append(dict(title="纸鹤与工作室场景",source="本项目生成的独立美术",license="项目随包美术"))
         for key in sorted(selected):
             row=db.execute("SELECT pack,source,sha256 FROM asset WHERE id=?",(key,)).fetchone()
             if row:
                 resources.append(dict(asset=key,pack=row[0],source=row[1],sha256=row[2],license="MIT" if key.startswith("tabler/") else "CC0-1.0" if key.startswith(("kenney/","haven/")) else "见随包素材许可清单"))
         shot_assets.write_json(out/"stage-assets.json",resources)
     finally:db.close()
+    write_srt(out/"captions.srt",deck["slides"])
     shot_assets.write_json(out/"subtitle-readability.json",caption_warnings)
     html=(HERE/"deck.html").read_text("utf8").replace("__PAYLOAD__",json.dumps(deck,ensure_ascii=False).replace("<","\\u003c"))
+    if story.get("directed"):
+        html=director.insert(html)
     pending_html=tmp/"deck-preview.tmp"
     pending_html.write_text(html,encoding="utf8")
     pending_html.replace(out/"deck.html")
-    selected=[r for r in rows if not scene_number or r["scene"]==scene_number]
+    if skip_capture:return rows
+    selected=[r for r in rows if not scene_number or
+              (r["scene"]==scene_number and (not beat_number or r["beat"]==beat_number))]
     first=selected[0]["start"]
     count=sum(r["frames"] for r in selected)
     subprocess.run(["node",str(HERE/"capture.mjs"),str(out/"deck.html"),str(tmp/"canvas.mp4"),*map(str,(*size,count,fps,first))],check=True)

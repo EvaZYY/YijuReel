@@ -1,4 +1,6 @@
 qwen-tts==0.1.1
 Pillow
 numpy
+jieba==0.42.1
+scipy
 soundfile

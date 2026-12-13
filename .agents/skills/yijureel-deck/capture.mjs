@@ -27,7 +27,8 @@ try{
  let ready=false;
  for(let i=0;i<150&&!ready;i++){ready=(await send('Runtime.evaluate',{expression:'typeof window.drawFrame==="function" && document.readyState==="complete"'})).result.value;if(!ready)await new Promise(r=>setTimeout(r,100))}
  if(!ready)throw Error('动态课件未加载');
- encoder=spawn('ffmpeg',['-v','error','-y','-f','image2pipe','-framerate',fps,'-c:v','mjpeg','-i','pipe:0','-c:v','libx264','-preset','veryfast','-pix_fmt','yuv420p',out],{windowsHide:true,stdio:['pipe','ignore','inherit']});
+ await send('Runtime.evaluate',{expression:'window.directorReady?.then(()=>true)',awaitPromise:true});
+ encoder=spawn('ffmpeg' ,['-v','error','-y','-f','image2pipe','-framerate',fps,'-c:v','mjpeg','-i','pipe:0','-c:v','libx264','-preset','veryfast','-pix_fmt','yuv420p',out],{windowsHide:true,stdio:['pipe','ignore','inherit']});
  const finished=once(encoder,'exit');encoder.stdin.on('error',()=>{});
  const policy=(await send('Runtime.evaluate',{expression:'window.readPolicy',returnByValue:true})).result.value;
  const stride=Math.max(1,Math.round(fps*(policy?.sample_seconds||0.25)));
